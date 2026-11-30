@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "./context/CartContext";
 import PWARegister from "./components/PWARegister";
+import SourceProtection from "./components/SourceProtection";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "vietnamese"],
@@ -54,6 +55,7 @@ export default function RootLayout({
         {/* Bọc toàn bộ trang web bằng CartProvider */}
         <CartProvider>
           <PWARegister />
+          <SourceProtection />
           {children}
         </CartProvider>
       </body>
