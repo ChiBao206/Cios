@@ -79,65 +79,69 @@ export default function RegisterPage() {
 
   return (
     <div style={{ 
-      minHeight: '100vh', 
-      display: 'flex', 
-      alignItems: 'center', 
-      justifyContent: 'center', 
-      padding: '20px'
+      minHeight: '100dvh',
+      width: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      padding: 'clamp(14px, 4vw, 24px)',
+      boxSizing: 'border-box'
     }}>
       <div style={{ 
-        background: 'rgba(240, 249, 255, 0.82)', 
+        margin: 'auto 0',
+        background: 'rgba(240, 249, 255, 0.92)', 
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
-        padding: '40px', 
+        padding: 'clamp(22px, 5vw, 40px) clamp(18px, 5vw, 36px)', 
         borderRadius: '16px', 
         boxShadow: '0 20px 50px rgba(2, 132, 199, 0.25)', 
         border: '1px solid rgba(186, 230, 253, 0.85)', 
         width: '100%', 
-        maxWidth: '600px' 
+        maxWidth: '600px',
+        boxSizing: 'border-box'
       }}>
         
-        <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-          <h2 style={{ fontSize: '24px', fontWeight: '900', color: '#0c4a6e', textTransform: 'uppercase', marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '26px' }}>
+          <h2 style={{ fontSize: 'clamp(20px, 5vw, 24px)', fontWeight: '900', color: '#0c4a6e', textTransform: 'uppercase', marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px' }}>
             <span>🚀</span> TẠO TÀI KHOẢN MỚI
           </h2>
-          <p style={{ color: '#0369a1', fontSize: '14px', fontWeight: '600' }}>Trở thành thành viên của CIOs - impossible is nothing ngay hôm nay</p>
+          <p style={{ color: '#0369a1', fontSize: '13.5px', fontWeight: '600' }}>Trở thành thành viên của CIOs - impossible is nothing ngay hôm nay</p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '15px' }}>
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>Họ và tên</label>
-            <input type="text" placeholder="Nhập họ tên..." required onChange={e => setFormData({...formData, fullname: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)' }} />
+            <input type="text" placeholder="Nhập họ tên..." required onChange={e => setFormData({...formData, fullname: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', boxSizing: 'border-box' }} />
           </div>
 
           <div style={{ display: 'flex', gap: '15px', marginBottom: '15px', flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 200px' }}>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
               <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>Tên đăng nhập</label>
-              <input type="text" placeholder="VD: user123" required onChange={e => setFormData({...formData, username: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)' }} />
+              <input type="text" placeholder="VD: user123" required autoCapitalize="none" autoCorrect="off" onChange={e => setFormData({...formData, username: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', boxSizing: 'border-box' }} />
             </div>
-            <div style={{ flex: '1 1 200px' }}>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
               <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>Số điện thoại</label>
-              <input type="tel" placeholder="09xxxx..." required onChange={e => setFormData({...formData, phone: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)' }} />
+              <input type="tel" placeholder="09xxxx..." required onChange={e => setFormData({...formData, phone: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', boxSizing: 'border-box' }} />
             </div>
           </div>
 
           <div style={{ marginBottom: '15px' }}>
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>Email</label>
-            <input type="email" placeholder="email@gmail.com" required onChange={e => setFormData({...formData, email: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)' }} />
+            <input type="email" placeholder="email@gmail.com" required autoCapitalize="none" onChange={e => setFormData({...formData, email: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', boxSizing: 'border-box' }} />
           </div>
 
-          <div style={{ display: 'flex', gap: '15px', marginBottom: '30px', flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 200px' }}>
+          <div style={{ display: 'flex', gap: '15px', marginBottom: '26px', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
               <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>Mật khẩu</label>
-              <input type="password" placeholder="***" required onChange={e => setFormData({...formData, password: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)' }} />
+              <input type="password" placeholder="***" required onChange={e => setFormData({...formData, password: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', boxSizing: 'border-box' }} />
             </div>
-            <div style={{ flex: '1 1 200px' }}>
+            <div style={{ flex: '1 1 220px', minWidth: 0 }}>
               <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>Nhập lại mật khẩu</label>
-              <input type="password" required onChange={e => setFormData({...formData, confirmPassword: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)' }} />
+              <input type="password" required onChange={e => setFormData({...formData, confirmPassword: e.target.value})} style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', boxSizing: 'border-box' }} />
             </div>
           </div>
 
-          <button type="submit" disabled={isSubmitting} style={{ width: '100%', padding: '14px', background: isSubmitting ? '#94a3b8' : 'linear-gradient(135deg, #0284c7, #0369a1)', color: 'white', border: 'none', borderRadius: '8px', fontSize: '15px', fontWeight: '800', cursor: isSubmitting ? 'not-allowed' : 'pointer', transition: '0.2s', boxShadow: '0 4px 15px rgba(2, 132, 199, 0.35)' }}>
+          <button type="submit" disabled={isSubmitting} style={{ width: '100%', minHeight: '46px', padding: '13px 16px', background: isSubmitting ? '#94a3b8' : 'linear-gradient(135deg, #0284c7, #0369a1)', color: 'white', border: 'none', borderRadius: '10px', fontSize: '15px', fontWeight: '800', cursor: isSubmitting ? 'not-allowed' : 'pointer', transition: '0.2s', boxShadow: '0 4px 15px rgba(2, 132, 199, 0.35)', touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}>
             {isSubmitting ? 'ĐANG XỬ LÝ...' : 'ĐĂNG KÝ NGAY'}
           </button>
         </form>

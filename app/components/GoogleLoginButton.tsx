@@ -13,19 +13,22 @@ export default function GoogleLoginButton({
 }: GoogleLoginButtonProps) {
   const [isRedirecting, setIsRedirecting] = useState(false);
 
-  const handleGoogleLogin = () => {
-    if (disabled || isRedirecting) return;
-    setIsRedirecting(true);
-    window.location.assign(`${window.location.origin}/api/auth/google`);
-  };
+  const isDisabled = disabled || isRedirecting;
 
   return (
-    <button
-      type="button"
-      onClick={handleGoogleLogin}
-      disabled={disabled || isRedirecting}
+    <a
+      href="/api/auth/google"
+      aria-disabled={isDisabled}
+      onClick={(e) => {
+        if (isDisabled) {
+          e.preventDefault();
+          return;
+        }
+        setIsRedirecting(true);
+      }}
       style={{
         width: "100%",
+        minHeight: "46px",
         padding: "12px 16px",
         background: "#ffffff",
         color: "#1e293b",
@@ -33,17 +36,22 @@ export default function GoogleLoginButton({
         borderRadius: "10px",
         fontSize: "14px",
         fontWeight: "700",
-        cursor: disabled || isRedirecting ? "not-allowed" : "pointer",
+        textDecoration: "none",
+        cursor: isDisabled ? "not-allowed" : "pointer",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         gap: "10px",
+        boxSizing: "border-box",
         boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)",
         transition: "all 0.2s ease",
-        opacity: disabled || isRedirecting ? 0.7 : 1,
+        opacity: isDisabled ? 0.7 : 1,
+        touchAction: "manipulation",
+        WebkitTapHighlightColor: "transparent",
+        WebkitAppearance: "none",
       }}
       onMouseEnter={(e) => {
-        if (!disabled && !isRedirecting) {
+        if (!isDisabled) {
           e.currentTarget.style.background = "#f8fafc";
           e.currentTarget.style.borderColor = "#94a3b8";
         }
@@ -53,7 +61,7 @@ export default function GoogleLoginButton({
         e.currentTarget.style.borderColor = "#cbd5e1";
       }}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
         <path
           fill="#4285F4"
           d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
@@ -72,6 +80,6 @@ export default function GoogleLoginButton({
         />
       </svg>
       <span>{isRedirecting ? "Đang chuyển hướng Google..." : label}</span>
-    </button>
+    </a>
   );
 }

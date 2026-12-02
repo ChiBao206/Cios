@@ -38,7 +38,10 @@ function GoogleOAuthHandler({
       startedRef.current = true;
       onLoadingChange(true);
 
-      fetch('/api/auth/google/session', { cache: 'no-store' })
+      fetch('/api/auth/google/session', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      })
         .then(async (res) => {
           if (!res.ok) {
             throw new Error('session_failed');
@@ -232,29 +235,31 @@ export default function LoginPage() {
 
   return (
     <div style={{ 
-      minHeight: '100vh', 
-      display: 'flex', 
-      alignItems: 'center', 
-      justifyContent: 'center', 
-      padding: '20px'
+      minHeight: '100dvh',
+      width: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      padding: 'clamp(14px, 4vw, 24px)',
+      boxSizing: 'border-box'
     }}>
       
       {/* CSS DÀNH RIÊNG CHO MODAL QUÊN MẬT KHẨU */}
       <style>{`
         .forgot-modal-overlay {
-          position: fixed; inset: 0; background: rgba(12, 74, 110, 0.8); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; backdrop-filter: blur(8px);
+          position: fixed; inset: 0; background: rgba(12, 74, 110, 0.8); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
         }
         .forgot-modal-content {
-          background: rgba(240, 249, 255, 0.95); backdrop-filter: blur(16px); border-radius: 16px; width: 100%; max-width: 450px; padding: 30px; box-shadow: 0 25px 50px -12px rgba(2, 132, 199, 0.35); border: 1px solid #bae6fd; position: relative;
+          background: rgba(240, 249, 255, 0.96); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-radius: 16px; width: 100%; max-width: 450px; max-height: 90dvh; overflow-y: auto; padding: clamp(20px, 5vw, 30px); box-shadow: 0 25px 50px -12px rgba(2, 132, 199, 0.35); border: 1px solid #bae6fd; position: relative; box-sizing: border-box;
         }
         .forgot-input {
-          width: 100%; padding: 12px 15px; border: 1px solid #bae6fd; border-radius: 8px; font-size: 14px; outline: none; margin-bottom: 20px; transition: border-color 0.2s; background: rgba(255, 255, 255, 0.85);
+          width: 100%; padding: 12px 15px; border: 1px solid #bae6fd; border-radius: 8px; font-size: 16px; outline: none; margin-bottom: 18px; transition: border-color 0.2s; background: rgba(255, 255, 255, 0.9); box-sizing: border-box;
         }
         .forgot-input:focus {
           border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
         }
         .forgot-btn {
-          width: 100%; padding: 14px; background: linear-gradient(135deg, #0284c7, #0369a1); color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35);
+          width: 100%; padding: 14px; background: linear-gradient(135deg, #0284c7, #0369a1); color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35); touch-action: manipulation;
         }
         .forgot-btn:hover { background: linear-gradient(135deg, #0369a1, #0c4a6e); }
         .forgot-btn:disabled { background: #94a3b8; cursor: not-allowed; }
@@ -372,20 +377,22 @@ export default function LoginPage() {
 
       {/* FORM ĐĂNG NHẬP CHÍNH */}
       <div style={{ 
-        background: 'rgba(240, 249, 255, 0.82)', 
+        margin: 'auto 0',
+        background: 'rgba(240, 249, 255, 0.92)', 
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
-        padding: '40px 30px', 
+        padding: 'clamp(24px, 5vw, 38px) clamp(18px, 5vw, 30px)', 
         borderRadius: '16px', 
         boxShadow: '0 20px 50px rgba(2, 132, 199, 0.25)',
         border: '1px solid rgba(186, 230, 253, 0.85)',
         width: '100%', 
-        maxWidth: '420px' 
+        maxWidth: '420px',
+        boxSizing: 'border-box'
       }}>
         
         {/* TIÊU ĐỀ */}
-        <div style={{ textAlign: 'center', marginBottom: '35px' }}>
-          <h2 style={{ fontSize: '22px', fontWeight: '900', color: '#0c4a6e', textTransform: 'uppercase', marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '26px' }}>
+          <h2 style={{ fontSize: 'clamp(19px, 5vw, 22px)', fontWeight: '900', color: '#0c4a6e', textTransform: 'uppercase', marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
             <span>👋</span> CHÀO MỪNG TRỞ LẠI!
           </h2>
           <p style={{ color: '#0369a1', fontSize: '13px', fontWeight: '600' }}>Vui lòng đăng nhập để tiếp tục</p>
@@ -415,7 +422,7 @@ export default function LoginPage() {
 
         {/* FORM ĐĂNG NHẬP */}
         <form onSubmit={handleLogin}>
-          <div style={{ marginBottom: '20px' }}>
+          <div style={{ marginBottom: '18px' }}>
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>
               Tên đăng nhập hoặc Email
             </label>
@@ -425,13 +432,15 @@ export default function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)', transition: 'border-color 0.2s' }} 
+              autoCapitalize="none"
+              autoCorrect="off"
+              style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', transition: 'border-color 0.2s', boxSizing: 'border-box' }} 
               onFocus={(e) => e.target.style.borderColor = '#0284c7'}
               onBlur={(e) => e.target.style.borderColor = '#bae6fd'}
             />
           </div>
 
-          <div style={{ marginBottom: '25px' }}>
+          <div style={{ marginBottom: '22px' }}>
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#0c4a6e', fontWeight: '700' }}>
               Mật khẩu
             </label>
@@ -441,7 +450,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '14px', outline: 'none', background: 'rgba(255, 255, 255, 0.85)', transition: 'border-color 0.2s' }} 
+              style={{ width: '100%', padding: '12px 15px', border: '1px solid #bae6fd', borderRadius: '8px', fontSize: '16px', outline: 'none', background: 'rgba(255, 255, 255, 0.9)', transition: 'border-color 0.2s', boxSizing: 'border-box' }} 
               onFocus={(e) => e.target.style.borderColor = '#0284c7'}
               onBlur={(e) => e.target.style.borderColor = '#bae6fd'}
             />
@@ -451,7 +460,7 @@ export default function LoginPage() {
           <button 
             type="submit" 
             disabled={isGoogleLoading}
-            style={{ width: '100%', padding: '14px', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: 'white', border: 'none', borderRadius: '10px', fontSize: '15px', fontWeight: '700', cursor: isGoogleLoading ? 'not-allowed' : 'pointer', transition: 'opacity 0.2s', boxShadow: '0 4px 15px rgba(14, 165, 233, 0.4)', opacity: isGoogleLoading ? 0.7 : 1 }}
+            style={{ width: '100%', minHeight: '46px', padding: '13px 16px', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: 'white', border: 'none', borderRadius: '10px', fontSize: '15px', fontWeight: '700', cursor: isGoogleLoading ? 'not-allowed' : 'pointer', transition: 'opacity 0.2s', boxShadow: '0 4px 15px rgba(14, 165, 233, 0.4)', opacity: isGoogleLoading ? 0.7 : 1, touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
             onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
             onMouseLeave={(e) => e.currentTarget.style.opacity = isGoogleLoading ? '0.7' : '1'}
           >
