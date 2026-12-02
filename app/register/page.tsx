@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import GoogleLoginButton from '../components/GoogleLoginButton';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -140,6 +141,13 @@ export default function RegisterPage() {
             {isSubmitting ? 'ĐANG XỬ LÝ...' : 'ĐĂNG KÝ NGAY'}
           </button>
         </form>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '18px 0' }}>
+          <div style={{ flex: 1, height: '1px', background: '#cbd5e1' }} />
+          <span style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Hoặc</span>
+          <div style={{ flex: 1, height: '1px', background: '#cbd5e1' }} />
+        </div>
+        <GoogleLoginButton label="Tiếp tục với Google" disabled={isSubmitting} />
 
         <div style={{ marginTop: '25px', textAlign: 'center' }}>
           <p style={{ fontSize: '13px', color: '#0369a1', marginBottom: '12px' }}>

@@ -1,14 +1,75 @@
 "use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import GoogleLoginButton from '../components/GoogleLoginButton';
+
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  missing_config: 'Tính năng đăng nhập Google chưa được cấu hình trên máy chủ (thiếu GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).',
+  cancelled: 'Bạn đã hủy đăng nhập bằng Google.',
+  invalid_state: 'Phiên đăng nhập Google đã hết hạn hoặc không hợp lệ. Vui lòng thử lại.',
+  email_unverified: 'Email Google của bạn chưa được xác minh.',
+  auth_failed: 'Không thể đăng nhập bằng Google. Vui lòng thử lại sau.',
+};
+
+function GoogleOAuthHandler({
+  onError,
+  onLoadingChange,
+}: {
+  onError: (msg: string) => void;
+  onLoadingChange: (loading: boolean) => void;
+}) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    const googleStatus = searchParams.get('google');
+    const googleError = searchParams.get('google_error');
+
+    if (googleError) {
+      onError(GOOGLE_ERROR_MESSAGES[googleError] || GOOGLE_ERROR_MESSAGES.auth_failed);
+      router.replace('/login');
+      return;
+    }
+
+    if (googleStatus === 'success' && !startedRef.current) {
+      startedRef.current = true;
+      onLoadingChange(true);
+
+      fetch('/api/auth/google/session', { cache: 'no-store' })
+        .then(async (res) => {
+          if (!res.ok) {
+            throw new Error('session_failed');
+          }
+          return res.json();
+        })
+        .then((data) => {
+          if (!data?.user) {
+            throw new Error('missing_user');
+          }
+          localStorage.setItem('currentUser', JSON.stringify(data.user));
+          const userRole = String(data.user.role || '0').toLowerCase();
+          window.location.href = userRole === '1' || userRole === 'admin' ? '/admin' : '/';
+        })
+        .catch(() => {
+          onLoadingChange(false);
+          onError('Không thể hoàn tất phiên đăng nhập Google. Vui lòng thử lại.');
+          router.replace('/login');
+        });
+    }
+  }, [searchParams, router, onError, onLoadingChange]);
+
+  return null;
+}
 
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   // ==========================================
   // STATE CHO TÍNH NĂNG QUÊN MẬT KHẨU
@@ -330,6 +391,21 @@ export default function LoginPage() {
           <p style={{ color: '#0369a1', fontSize: '13px', fontWeight: '600' }}>Vui lòng đăng nhập để tiếp tục</p>
         </div>
 
+        {/* XỬ LÝ CALLBACK TỪ GOOGLE OAUTH */}
+        <Suspense fallback={null}>
+          <GoogleOAuthHandler
+            onError={setError}
+            onLoadingChange={setIsGoogleLoading}
+          />
+        </Suspense>
+
+        {/* THÔNG BÁO ĐANG XÁC THỰC GOOGLE */}
+        {isGoogleLoading && (
+          <div style={{ background: '#e0f2fe', color: '#0369a1', padding: '10px', borderRadius: '8px', fontSize: '13px', marginBottom: '20px', textAlign: 'center', border: '1px solid #bae6fd', fontWeight: '600' }}>
+            Đang hoàn tất đăng nhập bằng Google...
+          </div>
+        )}
+
         {/* THÔNG BÁO LỖI (Sẽ hiện ra nếu nhập sai) */}
         {error && (
           <div style={{ background: '#fef2f2', color: '#ef4444', padding: '10px', borderRadius: '8px', fontSize: '13px', marginBottom: '20px', textAlign: 'center', border: '1px solid #fecdd3' }}>
@@ -374,13 +450,22 @@ export default function LoginPage() {
 
           <button 
             type="submit" 
-            style={{ width: '100%', padding: '14px', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: 'white', border: 'none', borderRadius: '10px', fontSize: '15px', fontWeight: '700', cursor: 'pointer', transition: 'opacity 0.2s', boxShadow: '0 4px 15px rgba(14, 165, 233, 0.4)' }}
+            disabled={isGoogleLoading}
+            style={{ width: '100%', padding: '14px', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: 'white', border: 'none', borderRadius: '10px', fontSize: '15px', fontWeight: '700', cursor: isGoogleLoading ? 'not-allowed' : 'pointer', transition: 'opacity 0.2s', boxShadow: '0 4px 15px rgba(14, 165, 233, 0.4)', opacity: isGoogleLoading ? 0.7 : 1 }}
             onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
-            onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+            onMouseLeave={(e) => e.currentTarget.style.opacity = isGoogleLoading ? '0.7' : '1'}
           >
             ĐĂNG NHẬP
           </button>
         </form>
+
+        {/* ĐĂNG NHẬP BẰNG GOOGLE */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '18px 0' }}>
+          <div style={{ flex: 1, height: '1px', background: '#cbd5e1' }} />
+          <span style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Hoặc</span>
+          <div style={{ flex: 1, height: '1px', background: '#cbd5e1' }} />
+        </div>
+        <GoogleLoginButton disabled={isGoogleLoading} />
 
         {/* CÁC ĐƯỜNG LINK TRỢ GIÚP */}
         <div style={{ marginTop: '25px', textAlign: 'center' }}>
