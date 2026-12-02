@@ -5,9 +5,10 @@ const config: CapacitorConfig = {
   appName: 'Cios',
   webDir: 'public',
   server: {
-    // Trỏ về Next.js server đang chạy trên máy bạn (đổi IP nếu cần)
-    url: 'http://192.168.1.14:3000',
-    cleartext: true,
+    // Trỏ về website production trên Vercel qua HTTPS
+    url: 'https://cios-vert.vercel.app',
+    // Ẩn URL khi mất kết nối bằng trang lỗi cục bộ trong gói APK
+    errorPath: 'offline.html',
   },
 };
 

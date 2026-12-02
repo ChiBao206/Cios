@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import "@fortawesome/fontawesome-free/css/all.min.css";
 import "./globals.css";
 import { CartProvider } from "./context/CartContext";
 import PWARegister from "./components/PWARegister";
 import SourceProtection from "./components/SourceProtection";
+import OfflineBanner from "./components/OfflineBanner";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "vietnamese"],
@@ -38,12 +40,6 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <head>
-        {/* Font Awesome CDN */}
-        <link
-          rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-          crossOrigin="anonymous"
-        />
         {/* PWA: Apple Touch Icon */}
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
         {/* PWA: Splash screen cho iPhone */}
@@ -56,6 +52,7 @@ export default function RootLayout({
         <CartProvider>
           <PWARegister />
           <SourceProtection />
+          <OfflineBanner />
           {children}
         </CartProvider>
       </body>
