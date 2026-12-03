@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   Modal,
   RefreshControl,
   ScrollView,
@@ -13,10 +12,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { ProjectItem } from '../types';
-import { fetchProjects, resolveImageUrl, submitSupportTicket } from '../services/api';
+import {
+  fetchProjects,
+  readCatalogCacheSnapshot,
+  resolveImageUrl,
+  submitSupportTicket,
+} from '../services/api';
 import { useApp } from '../context/AppContext';
 import OfflineNotice from '../components/OfflineNotice';
 
@@ -33,7 +38,15 @@ export default function ProjectsScreen() {
 
   const loadProjects = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    else {
+      const snap = await readCatalogCacheSnapshot();
+      if (snap.projects.length > 0) {
+        setProjects(snap.projects);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+    }
     try {
       const res = await fetchProjects();
       setProjects(Array.isArray(res.data) ? res.data : []);
@@ -109,7 +122,8 @@ export default function ProjectsScreen() {
                       key={`${img}-${i}`}
                       source={{ uri: resolveImageUrl(img) }}
                       style={styles.projImg}
-                      resizeMode="cover"
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
                     />
                   ))}
                 </ScrollView>

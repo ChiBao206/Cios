@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -273,7 +273,7 @@ export default function ProfileScreen() {
         {/* User Card */}
         <View style={styles.userCard}>
           {avatarUri ? (
-            <Image source={{ uri: avatarUri }} style={styles.avatarImg} />
+            <Image source={{ uri: avatarUri }} style={styles.avatarImg} contentFit="cover" cachePolicy="memory-disk" />
           ) : (
             <View style={styles.avatarFallback}>
               <Text style={styles.avatarInitial}>
@@ -404,7 +404,7 @@ export default function ProfileScreen() {
                   onPress={() => navigation.navigate('ProductDetail', { product: item })}
                   style={styles.favCard}
                 >
-                  <Image source={{ uri: getProductImage(item) }} style={styles.favImg} resizeMode="contain" />
+                  <Image source={{ uri: getProductImage(item) }} style={styles.favImg} contentFit="contain" cachePolicy="memory-disk" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.favName} numberOfLines={2}>
                       {item.name}

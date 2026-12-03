@@ -1,5 +1,6 @@
-import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { memo } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { Product } from '../types';
 import { formatCurrency, getProductImage } from '../services/api';
@@ -7,12 +8,12 @@ import { formatCurrency, getProductImage } from '../services/api';
 interface ProductCardProps {
   product: Product;
   isFav: boolean;
-  onPress: () => void;
-  onAddToCart: () => void;
-  onToggleFavorite: () => void;
+  onPress: (product: Product) => void;
+  onAddToCart: (product: Product) => void;
+  onToggleFavorite: (product: Product) => void;
 }
 
-export default function ProductCard({
+function ProductCard({
   product,
   isFav,
   onPress,
@@ -29,16 +30,22 @@ export default function ProductCard({
   const outOfStock = stockCount <= 0;
 
   return (
-    <TouchableOpacity activeOpacity={0.9} onPress={onPress} style={styles.card}>
+    <TouchableOpacity activeOpacity={0.9} onPress={() => onPress(product)} style={styles.card}>
       <View style={styles.imageBox}>
-        <Image source={{ uri: getProductImage(product) }} style={styles.image} resizeMode="contain" />
+        <Image
+          source={{ uri: getProductImage(product) }}
+          style={styles.image}
+          contentFit="contain"
+          cachePolicy="memory-disk"
+          transition={120}
+        />
         {discountPct > 0 && (
           <View style={styles.discountBadge}>
             <Text style={styles.discountText}>-{discountPct}%</Text>
           </View>
         )}
         <TouchableOpacity
-          onPress={onToggleFavorite}
+          onPress={() => onToggleFavorite(product)}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={styles.favBtn}
         >
@@ -65,7 +72,7 @@ export default function ProductCard({
         </View>
 
         <TouchableOpacity
-          onPress={onAddToCart}
+          onPress={() => onAddToCart(product)}
           disabled={outOfStock}
           style={[styles.cartBtn, outOfStock && styles.cartBtnDisabled]}
         >
@@ -76,6 +83,8 @@ export default function ProductCard({
     </TouchableOpacity>
   );
 }
+
+export default memo(ProductCard);
 
 const styles = StyleSheet.create({
   card: {

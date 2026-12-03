@@ -91,8 +91,60 @@ async function fetchJsonWithCache<T>(path: string, cacheKey: string, fallback: T
 // ==========================================
 // CATALOG: PRODUCTS, CATEGORIES, PROJECTS, SETTINGS, VOUCHERS
 // ==========================================
-export async function fetchProducts(): Promise<{ data: Product[]; fromCache: boolean }> {
-  return fetchJsonWithCache<Product[]>('/api/products', CACHE_KEYS.PRODUCTS, []);
+const DEFAULT_SETTINGS: StoreSettings = {
+  saleDays: '1, 11, 15',
+  saleDiscount: 5,
+  feeHCM: 30000,
+  feeSouth: 50000,
+  feeOther: 80000,
+};
+
+function parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function readCatalogCacheSnapshot(): Promise<{
+  products: Product[];
+  categories: Category[];
+  projects: ProjectItem[];
+  vouchers: VoucherInfo[];
+  settings: StoreSettings;
+}> {
+  try {
+    const entries = await AsyncStorage.multiGet([
+      CACHE_KEYS.PRODUCTS,
+      CACHE_KEYS.CATEGORIES,
+      CACHE_KEYS.PROJECTS,
+      CACHE_KEYS.VOUCHERS,
+      CACHE_KEYS.SETTINGS,
+    ]);
+    const map = new Map(entries);
+    return {
+      products: parseJsonSafe<Product[]>(map.get(CACHE_KEYS.PRODUCTS), []),
+      categories: parseJsonSafe<Category[]>(map.get(CACHE_KEYS.CATEGORIES), []),
+      projects: parseJsonSafe<ProjectItem[]>(map.get(CACHE_KEYS.PROJECTS), []),
+      vouchers: parseJsonSafe<VoucherInfo[]>(map.get(CACHE_KEYS.VOUCHERS), []),
+      settings: parseJsonSafe<StoreSettings>(map.get(CACHE_KEYS.SETTINGS), DEFAULT_SETTINGS),
+    };
+  } catch {
+    return {
+      products: [],
+      categories: [],
+      projects: [],
+      vouchers: [],
+      settings: DEFAULT_SETTINGS,
+    };
+  }
+}
+
+export async function fetchProducts(fresh = false): Promise<{ data: Product[]; fromCache: boolean }> {
+  const path = fresh ? '/api/products?fresh=1' : '/api/products';
+  return fetchJsonWithCache<Product[]>(path, CACHE_KEYS.PRODUCTS, []);
 }
 
 export async function fetchCategories(): Promise<{ data: Category[]; fromCache: boolean }> {
@@ -104,14 +156,22 @@ export async function fetchProjects(): Promise<{ data: ProjectItem[]; fromCache:
 }
 
 export async function fetchSettings(): Promise<StoreSettings> {
-  const { data } = await fetchJsonWithCache<StoreSettings>('/api/settings', CACHE_KEYS.SETTINGS, {
-    saleDays: '1, 11, 15',
-    saleDiscount: 5,
-    feeHCM: 30000,
-    feeSouth: 50000,
-    feeOther: 80000,
-  });
+  const { data } = await fetchJsonWithCache<StoreSettings>(
+    '/api/settings',
+    CACHE_KEYS.SETTINGS,
+    DEFAULT_SETTINGS
+  );
   return data;
+}
+
+export async function preloadCatalogData(): Promise<void> {
+  await Promise.all([
+    fetchProducts(),
+    fetchCategories(),
+    fetchVouchers(),
+    fetchSettings(),
+    fetchProjects(),
+  ]).catch(() => {});
 }
 
 export async function saveSettings(payload: StoreSettings): Promise<StoreSettings> {

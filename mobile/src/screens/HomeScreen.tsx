@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   Linking,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -26,6 +27,7 @@ import {
   formatCurrency,
   getProductImage,
   getProductKey,
+  readCatalogCacheSnapshot,
 } from '../services/api';
 import { useApp } from '../context/AppContext';
 import OfflineNotice from '../components/OfflineNotice';
@@ -40,6 +42,204 @@ const PRICE_RANGES = [
   { key: '1to3m', label: '1 - 3 triệu' },
   { key: 'over3m', label: 'Trên 3 triệu' },
 ] as const;
+
+function filterActiveVouchers(list: VoucherInfo[]): VoucherInfo[] {
+  const now = new Date();
+  return (Array.isArray(list) ? list : []).filter(
+    (v) =>
+      v.isActive !== false &&
+      Number(v.usedCount || 0) < Number(v.maxUsage || 9999) &&
+      (!v.expireDate || new Date(v.expireDate) >= now)
+  );
+}
+
+interface HomeListHeaderProps {
+  isSaleDay: boolean;
+  saleDiscount?: number;
+  searchText: string;
+  onChangeSearch: (text: string) => void;
+  vouchers: VoucherInfo[];
+  savedVoucherCodes: string[];
+  onSaveVoucher: (code: string) => void;
+  hotProducts: Product[];
+  onOpenProduct: (product: Product) => void;
+  categories: Category[];
+  selectedCat: string;
+  onSelectCat: (key: string) => void;
+  priceRange: string;
+  onSelectPriceRange: (key: string) => void;
+  filteredCount: number;
+  onGoContact: () => void;
+  onGoProjects: () => void;
+}
+
+const HomeListHeader = memo(function HomeListHeader({
+  isSaleDay,
+  saleDiscount,
+  searchText,
+  onChangeSearch,
+  vouchers,
+  savedVoucherCodes,
+  onSaveVoucher,
+  hotProducts,
+  onOpenProduct,
+  categories,
+  selectedCat,
+  onSelectCat,
+  priceRange,
+  onSelectPriceRange,
+  filteredCount,
+  onGoContact,
+  onGoProjects,
+}: HomeListHeaderProps) {
+  return (
+    <View>
+      {isSaleDay && (
+        <View style={styles.saleBanner}>
+          <Ionicons name="flame" size={20} color="#fde047" />
+          <Text style={styles.saleBannerText}>
+            NGÀY VÀNG KHUYẾN MÃI: Tự động giảm thêm {saleDiscount}% cho mọi đơn hàng hôm nay!
+          </Text>
+        </View>
+      )}
+
+      <View style={styles.heroCard}>
+        <View style={styles.heroPill}>
+          <Ionicons name="shield-checkmark" size={14} color="#bae6fd" />
+          <Text style={styles.heroPillText}>Công nghệ Camera AI 4.0 Tiên Tiến</Text>
+        </View>
+        <Text style={styles.heroTitle}>Giải Pháp An Ninh Toàn Diện</Text>
+        <Text style={styles.heroSub}>
+          Camera 4K Ultra HD, thiết bị mạng chuyên dụng, bảo hành 24 tháng 1 đổi 1.
+        </Text>
+        <View style={styles.heroActions}>
+          <TouchableOpacity onPress={onGoContact} style={styles.heroPrimaryBtn}>
+            <Ionicons name="call" size={14} color="#0c4a6e" />
+            <Text style={styles.heroPrimaryText}>Tư vấn miễn phí</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={onGoProjects} style={styles.heroOutlineBtn}>
+            <Text style={styles.heroOutlineText}>Xem dự án</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={styles.searchBox}>
+        <Ionicons name="search" size={18} color="#64748b" />
+        <TextInput
+          value={searchText}
+          onChangeText={onChangeSearch}
+          placeholder="Tìm camera, wifi, đầu ghi..."
+          placeholderTextColor="#94a3b8"
+          style={styles.searchInput}
+          returnKeyType="search"
+        />
+        {searchText.length > 0 && (
+          <TouchableOpacity onPress={() => onChangeSearch('')}>
+            <Ionicons name="close-circle" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {vouchers.length > 0 && (
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionLabel}>Kho Voucher Giảm Giá</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+            {vouchers.map((v) => {
+              const saved = savedVoucherCodes.includes(v.code.toUpperCase());
+              return (
+                <View key={v._id || v.code} style={styles.voucherCard}>
+                  <View style={styles.voucherTop}>
+                    <Ionicons name="ticket" size={16} color="#e11d48" />
+                    <Text style={styles.voucherCode}>{v.code}</Text>
+                  </View>
+                  <Text style={styles.voucherDesc}>
+                    Giảm {v.discountPercent || 0}% (Đơn từ {formatCurrency(v.minOrderValue || 0)})
+                  </Text>
+                  <TouchableOpacity
+                    disabled={saved}
+                    onPress={() => onSaveVoucher(v.code)}
+                    style={[styles.voucherSaveBtn, saved && styles.voucherSavedBtn]}
+                  >
+                    <Text style={styles.voucherSaveText}>{saved ? 'Đã lưu' : 'Lưu mã'}</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+
+      {hotProducts.length > 0 && (
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionLabel}>Top Bán Chạy</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+            {hotProducts.map((item) => (
+              <TouchableOpacity
+                key={`hot-${getProductKey(item)}`}
+                onPress={() => onOpenProduct(item)}
+                style={styles.hotCard}
+              >
+                <Image
+                  source={{ uri: getProductImage(item) }}
+                  style={styles.hotImg}
+                  contentFit="contain"
+                  cachePolicy="memory-disk"
+                />
+                <Text style={styles.hotName} numberOfLines={2}>
+                  {item.name}
+                </Text>
+                <Text style={styles.hotPrice}>{formatCurrency(item.price)}</Text>
+                <Text style={styles.hotSold}>Đã bán {item.sold || 0}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      <Text style={styles.sectionLabel}>Danh mục thiết bị</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+        <TouchableOpacity
+          onPress={() => onSelectCat('all')}
+          style={[styles.chip, selectedCat === 'all' && styles.chipActive]}
+        >
+          <Text style={[styles.chipText, selectedCat === 'all' && styles.chipTextActive]}>Tất cả</Text>
+        </TouchableOpacity>
+        {categories.map((cat) => {
+          const catKey = String(cat.id || cat._id || cat.name);
+          const active = selectedCat === catKey;
+          return (
+            <TouchableOpacity
+              key={catKey}
+              onPress={() => onSelectCat(catKey)}
+              style={[styles.chip, active && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat.name}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+        {PRICE_RANGES.map((range) => {
+          const active = priceRange === range.key;
+          return (
+            <TouchableOpacity
+              key={range.key}
+              onPress={() => onSelectPriceRange(range.key)}
+              style={[styles.priceChip, active && styles.priceChipActive]}
+            >
+              <Text style={[styles.priceChipText, active && styles.priceChipTextActive]}>{range.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.listHeader}>
+        <Text style={styles.sectionTitle}>Tất cả sản phẩm ({filteredCount})</Text>
+      </View>
+    </View>
+  );
+});
 
 export default function HomeScreen() {
   const navigation = useNavigation<NavProp>();
@@ -69,27 +269,36 @@ export default function HomeScreen() {
     (String(user?.role) === '1' || String(user?.role || '').toLowerCase() === 'admin');
 
   const loadData = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    let hasCachedProducts = false;
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      const snap = await readCatalogCacheSnapshot();
+      if (snap.products.length > 0) {
+        hasCachedProducts = true;
+        setProducts(snap.products);
+        setCategories(snap.categories);
+        setSettings(snap.settings);
+        setVouchers(filterActiveVouchers(snap.vouchers));
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+    }
     try {
       const [prodRes, catRes, vouRes, setRes] = await Promise.all([
-        fetchProducts(),
+        fetchProducts(isRefresh),
         fetchCategories(),
         fetchVouchers(),
         fetchSettings(),
       ]);
-      setProducts(Array.isArray(prodRes.data) ? prodRes.data : []);
+      const nextProducts = Array.isArray(prodRes.data) ? prodRes.data : [];
+      if (nextProducts.length > 0 || !hasCachedProducts) {
+        setProducts(nextProducts);
+      }
       setCategories(Array.isArray(catRes.data) ? catRes.data : []);
       setSettings(setRes || {});
-
-      const now = new Date();
-      const activeVouchers = (Array.isArray(vouRes) ? vouRes : []).filter(
-        (v) =>
-          v.isActive !== false &&
-          Number(v.usedCount || 0) < Number(v.maxUsage || 9999) &&
-          (!v.expireDate || new Date(v.expireDate) >= now)
-      );
-      setVouchers(activeVouchers);
+      setVouchers(filterActiveVouchers(vouRes));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -138,168 +347,50 @@ export default function HomeScreen() {
     });
   }, [products, categories, searchText, selectedCat, priceRange]);
 
-  const handleAdd = (product: Product) => {
-    addToCart(product, 1);
-    Alert.alert('Đã thêm vào giỏ', `${product.name} đã được thêm vào giỏ hàng.`);
-  };
+  const handleAdd = useCallback(
+    (product: Product) => {
+      addToCart(product, 1);
+      Alert.alert('Đã thêm vào giỏ', `${product.name} đã được thêm vào giỏ hàng.`);
+    },
+    [addToCart]
+  );
 
-  const renderHeader = () => (
-    <View>
-      {/* Sale Day Banner */}
-      {isSaleDay && (
-        <View style={styles.saleBanner}>
-          <Ionicons name="flame" size={20} color="#fde047" />
-          <Text style={styles.saleBannerText}>
-            NGÀY VÀNG KHUYẾN MÃI: Tự động giảm thêm {settings.saleDiscount}% cho mọi đơn hàng hôm nay!
-          </Text>
-        </View>
-      )}
+  const handleOpenProduct = useCallback(
+    (product: Product) => {
+      navigation.navigate('ProductDetail', { product });
+    },
+    [navigation]
+  );
 
-      {/* Hero Banner */}
-      <View style={styles.heroCard}>
-        <View style={styles.heroPill}>
-          <Ionicons name="shield-checkmark" size={14} color="#bae6fd" />
-          <Text style={styles.heroPillText}>Công nghệ Camera AI 4.0 Tiên Tiến</Text>
-        </View>
-        <Text style={styles.heroTitle}>Giải Pháp An Ninh Toàn Diện</Text>
-        <Text style={styles.heroSub}>
-          Camera 4K Ultra HD, thiết bị mạng chuyên dụng, bảo hành 24 tháng 1 đổi 1.
-        </Text>
-        <View style={styles.heroActions}>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('MainTabs', { screen: 'ContactTab' })}
-            style={styles.heroPrimaryBtn}
-          >
-            <Ionicons name="call" size={14} color="#0c4a6e" />
-            <Text style={styles.heroPrimaryText}>Tư vấn miễn phí</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('MainTabs', { screen: 'ProjectsTab' })}
-            style={styles.heroOutlineBtn}
-          >
-            <Text style={styles.heroOutlineText}>Xem dự án</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+  const handleSaveVoucher = useCallback(
+    (code: string) => {
+      saveVoucherCode(code);
+      Alert.alert('Đã lưu mã', `Mã ${code} đã được lưu vào ví voucher của bạn.`);
+    },
+    [saveVoucherCode]
+  );
 
-      {/* Search Bar */}
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color="#64748b" />
-        <TextInput
-          value={searchText}
-          onChangeText={setSearchText}
-          placeholder="Tìm camera, wifi, đầu ghi..."
-          placeholderTextColor="#94a3b8"
-          style={styles.searchInput}
-          returnKeyType="search"
-        />
-        {searchText.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchText('')}>
-            <Ionicons name="close-circle" size={18} color="#94a3b8" />
-          </TouchableOpacity>
-        )}
-      </View>
+  const handleGoContact = useCallback(() => {
+    navigation.navigate('MainTabs', { screen: 'ContactTab' });
+  }, [navigation]);
 
-      {/* Vouchers Section */}
-      {vouchers.length > 0 && (
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionLabel}>Kho Voucher Giảm Giá</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-            {vouchers.map((v) => {
-              const saved = savedVoucherCodes.includes(v.code.toUpperCase());
-              return (
-                <View key={v._id || v.code} style={styles.voucherCard}>
-                  <View style={styles.voucherTop}>
-                    <Ionicons name="ticket" size={16} color="#e11d48" />
-                    <Text style={styles.voucherCode}>{v.code}</Text>
-                  </View>
-                  <Text style={styles.voucherDesc}>
-                    Giảm {v.discountPercent || 0}% (Đơn từ {formatCurrency(v.minOrderValue || 0)})
-                  </Text>
-                  <TouchableOpacity
-                    disabled={saved}
-                    onPress={() => {
-                      saveVoucherCode(v.code);
-                      Alert.alert('Đã lưu mã', `Mã ${v.code} đã được lưu vào ví voucher của bạn.`);
-                    }}
-                    style={[styles.voucherSaveBtn, saved && styles.voucherSavedBtn]}
-                  >
-                    <Text style={styles.voucherSaveText}>{saved ? 'Đã lưu' : 'Lưu mã'}</Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
+  const handleGoProjects = useCallback(() => {
+    navigation.navigate('MainTabs', { screen: 'ProjectsTab' });
+  }, [navigation]);
 
-      {/* Top Bán Chạy */}
-      {hotProducts.length > 0 && (
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionLabel}>Top Bán Chạy</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-            {hotProducts.map((item) => (
-              <TouchableOpacity
-                key={`hot-${getProductKey(item)}`}
-                onPress={() => navigation.navigate('ProductDetail', { product: item })}
-                style={styles.hotCard}
-              >
-                <Image source={{ uri: getProductImage(item) }} style={styles.hotImg} resizeMode="contain" />
-                <Text style={styles.hotName} numberOfLines={2}>
-                  {item.name}
-                </Text>
-                <Text style={styles.hotPrice}>{formatCurrency(item.price)}</Text>
-                <Text style={styles.hotSold}>Đã bán {item.sold || 0}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      )}
+  const keyExtractor = useCallback((item: Product) => getProductKey(item), []);
 
-      {/* Categories */}
-      <Text style={styles.sectionLabel}>Danh mục thiết bị</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-        <TouchableOpacity
-          onPress={() => setSelectedCat('all')}
-          style={[styles.chip, selectedCat === 'all' && styles.chipActive]}
-        >
-          <Text style={[styles.chipText, selectedCat === 'all' && styles.chipTextActive]}>Tất cả</Text>
-        </TouchableOpacity>
-        {categories.map((cat) => {
-          const catKey = String(cat.id || cat._id || cat.name);
-          const active = selectedCat === catKey;
-          return (
-            <TouchableOpacity
-              key={catKey}
-              onPress={() => setSelectedCat(catKey)}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat.name}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      {/* Price Filters */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-        {PRICE_RANGES.map((range) => {
-          const active = priceRange === range.key;
-          return (
-            <TouchableOpacity
-              key={range.key}
-              onPress={() => setPriceRange(range.key)}
-              style={[styles.priceChip, active && styles.priceChipActive]}
-            >
-              <Text style={[styles.priceChipText, active && styles.priceChipTextActive]}>{range.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      <View style={styles.listHeader}>
-        <Text style={styles.sectionTitle}>Tất cả sản phẩm ({filteredProducts.length})</Text>
-      </View>
-    </View>
+  const renderProductItem = useCallback(
+    ({ item }: { item: Product }) => (
+      <ProductCard
+        product={item}
+        isFav={isFavorite(item)}
+        onPress={handleOpenProduct}
+        onAddToCart={handleAdd}
+        onToggleFavorite={toggleFavorite}
+      />
+    ),
+    [handleAdd, handleOpenProduct, isFavorite, toggleFavorite]
   );
 
   return (
@@ -355,23 +446,40 @@ export default function HomeScreen() {
       ) : (
         <FlatList
           data={filteredProducts}
-          keyExtractor={(item) => getProductKey(item)}
+          keyExtractor={keyExtractor}
           numColumns={2}
           columnWrapperStyle={styles.columnWrapper}
           contentContainerStyle={styles.listContent}
-          ListHeaderComponent={renderHeader}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            <HomeListHeader
+              isSaleDay={isSaleDay}
+              saleDiscount={settings.saleDiscount}
+              searchText={searchText}
+              onChangeSearch={setSearchText}
+              vouchers={vouchers}
+              savedVoucherCodes={savedVoucherCodes}
+              onSaveVoucher={handleSaveVoucher}
+              hotProducts={hotProducts}
+              onOpenProduct={handleOpenProduct}
+              categories={categories}
+              selectedCat={selectedCat}
+              onSelectCat={setSelectedCat}
+              priceRange={priceRange}
+              onSelectPriceRange={setPriceRange}
+              filteredCount={filteredProducts.length}
+              onGoContact={handleGoContact}
+              onGoProjects={handleGoProjects}
+            />
+          }
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#0284c7']} />
           }
-          renderItem={({ item }) => (
-            <ProductCard
-              product={item}
-              isFav={isFavorite(item)}
-              onPress={() => navigation.navigate('ProductDetail', { product: item })}
-              onAddToCart={() => handleAdd(item)}
-              onToggleFavorite={() => toggleFavorite(item)}
-            />
-          )}
+          renderItem={renderProductItem}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Ionicons name="search-outline" size={44} color="#94a3b8" />

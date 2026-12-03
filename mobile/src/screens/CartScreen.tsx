@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -289,7 +289,7 @@ export default function CartScreen() {
               const key = getProductKey(item);
               return (
                 <View key={key} style={styles.cartItem}>
-                  <Image source={{ uri: getProductImage(item) }} style={styles.itemImage} resizeMode="contain" />
+                  <Image source={{ uri: getProductImage(item) }} style={styles.itemImage} contentFit="contain" cachePolicy="memory-disk" />
                   <View style={styles.itemInfo}>
                     <Text style={styles.itemName} numberOfLines={2}>
                       {item.name}

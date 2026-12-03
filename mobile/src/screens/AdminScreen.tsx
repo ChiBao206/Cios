@@ -148,7 +148,7 @@ export default function AdminScreen({ navigation }: Props) {
     setLoading(true);
     try {
       const [pRes, cRes, oRes, uRes, prRes, vRes, sRes, rRes, setRes] = await Promise.all([
-        fetchProducts(),
+        fetchProducts(true),
         fetchCategories(),
         fetchAllOrders(),
         fetchAllUsers().catch(() => []),

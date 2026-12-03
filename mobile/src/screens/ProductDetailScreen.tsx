@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -157,7 +157,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           >
             {gallery.map((uri, idx) => (
               <View key={`${uri}-${idx}`} style={[styles.slide, { width: SCREEN_WIDTH }]}>
-                <Image source={{ uri }} style={styles.slideImage} resizeMode="contain" />
+                <Image source={{ uri }} style={styles.slideImage} contentFit="contain" cachePolicy="memory-disk" />
               </View>
             ))}
           </ScrollView>
@@ -304,7 +304,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
                   onPress={() => navigation.push('ProductDetail', { product: item })}
                   style={styles.relatedCard}
                 >
-                  <Image source={{ uri: getProductImage(item) }} style={styles.relatedImg} resizeMode="contain" />
+                  <Image source={{ uri: getProductImage(item) }} style={styles.relatedImg} contentFit="contain" cachePolicy="memory-disk" />
                   <Text style={styles.relatedName} numberOfLines={2}>
                     {item.name}
                   </Text>

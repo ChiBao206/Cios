@@ -26,7 +26,14 @@
     },
     "plugins": [
       "expo-font",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "expo-image"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9f987483-293f-40e7-af63-7bf64fca3a03"
+      }
+    },
+    "owner": "chibao_206"
   }
 }

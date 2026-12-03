@@ -7,6 +7,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/context/AppContext';
+import { preloadCatalogData } from './src/services/api';
 import HomeScreen from './src/screens/HomeScreen';
 import ProjectsScreen from './src/screens/ProjectsScreen';
 import ContactScreen from './src/screens/ContactScreen';
@@ -83,10 +84,10 @@ function LaunchSplash({ onDone }: { onDone: () => void }) {
     const timer = setTimeout(() => {
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 380,
+        duration: 300,
         useNativeDriver: true,
       }).start(() => onDone());
-    }, 1500);
+    }, 900);
 
     return () => clearTimeout(timer);
   }, [opacity, scale, onDone]);
@@ -129,6 +130,10 @@ function LaunchSplash({ onDone }: { onDone: () => void }) {
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    preloadCatalogData();
+  }, []);
 
   return (
     <SafeAreaProvider>

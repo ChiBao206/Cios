@@ -12,6 +12,10 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
     const category_id = url.searchParams.get("category_id");
+    const bypassCache = url.searchParams.get("fresh") === "1";
+    const listCacheHeader = bypassCache
+      ? "no-store"
+      : "public, s-maxage=15, stale-while-revalidate=60";
     await connectDB();
 
     // 1. TRUY VẤN NHANH 1 SẢN PHẨM CỤ THỂ (Tối ưu tải trang chi tiết siêu tốc)
@@ -61,7 +65,9 @@ export async function GET(request: Request) {
         }
         return p;
       });
-      return NextResponse.json(enrichedCatProds);
+      return NextResponse.json(enrichedCatProds, {
+        headers: { 'Cache-Control': listCacheHeader }
+      });
     }
 
     // 3. DANH SÁCH TOÀN BỘ SẢN PHẨM
@@ -90,7 +96,9 @@ export async function GET(request: Request) {
       return p;
     });
 
-    return NextResponse.json(finalProducts);
+    return NextResponse.json(finalProducts, {
+      headers: { 'Cache-Control': listCacheHeader }
+    });
   } catch (error) {
     console.error("Lỗi kết nối MongoDB, chuyển sang nạp dữ liệu từ db.json dự phòng:", error);
     // Luôn trả về dữ liệu từ db.json dự phòng để website không bao giờ bị mất sản phẩm
