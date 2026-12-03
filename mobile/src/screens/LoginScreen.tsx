@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -13,10 +14,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { loginUser } from '../services/api';
+import {
+  fetchGoogleSessionByToken,
+  getGoogleAuthStartUrl,
+  loginUser,
+  resetUserPassword,
+  sendForgotOtp,
+} from '../services/api';
 import { useApp } from '../context/AppContext';
 import type { RootStackParamList } from '../navigation/types';
+
+WebBrowser.maybeCompleteAuthSession();
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -26,7 +37,29 @@ export default function LoginScreen({ navigation }: Props) {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Forgot Password 3-step Modal state
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotStep, setForgotStep] = useState<1 | 2 | 3>(1);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [sentOtp, setSentOtp] = useState('');
+  const [targetUserId, setTargetUserId] = useState('');
+  const [inputOtp, setInputOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+
+  const navigateAfterLogin = (role?: string) => {
+    const r = String(role || '0').toLowerCase();
+    if (r === '1' || r === 'admin') {
+      navigation.replace('Admin');
+    } else {
+      navigation.goBack();
+    }
+  };
 
   const handleLogin = async () => {
     setError('');
@@ -44,11 +77,111 @@ export default function LoginScreen({ navigation }: Props) {
       const user = await loginUser(username, password);
       await signIn(user);
       Alert.alert('Đăng nhập thành công', `Chào mừng ${user.username} trở lại!`);
-      navigation.goBack();
+      navigateAfterLogin(user.role);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setError('');
+    if (isOffline) {
+      setError('Thiết bị đang ngoại tuyến. Vui lòng bật mạng để đăng nhập Google.');
+      return;
+    }
+    setGoogleLoading(true);
+    try {
+      const redirectUrl = Linking.createURL('auth');
+      const authUrl = getGoogleAuthStartUrl(redirectUrl);
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      if (result.type === 'success' && result.url) {
+        const parsed = Linking.parse(result.url);
+        const token = typeof parsed.queryParams?.token === 'string' ? parsed.queryParams.token : '';
+        const errCode =
+          typeof parsed.queryParams?.google_error === 'string' ? parsed.queryParams.google_error : '';
+        if (errCode) {
+          setError(
+            errCode === 'cancelled'
+              ? 'Bạn đã hủy đăng nhập bằng Google.'
+              : 'Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.'
+          );
+          return;
+        }
+        if (!token) {
+          setError('Không nhận được phiên đăng nhập Google.');
+          return;
+        }
+        const user = await fetchGoogleSessionByToken(token);
+        await signIn(user);
+        Alert.alert('Đăng nhập thành công', `Chào mừng ${user.username}!`);
+        navigateAfterLogin(user.role);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const closeForgot = () => {
+    setShowForgot(false);
+    setForgotStep(1);
+    setForgotEmail('');
+    setInputOtp('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setForgotError('');
+  };
+
+  const handleSendOtp = async () => {
+    setForgotError('');
+    if (!forgotEmail.trim()) {
+      setForgotError('Vui lòng nhập email đã đăng ký.');
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      const res = await sendForgotOtp(forgotEmail);
+      setSentOtp(res.otp);
+      setTargetUserId(res.userId);
+      setForgotStep(2);
+    } catch (err) {
+      setForgotError(err instanceof Error ? err.message : 'Không thể gửi mã OTP.');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = () => {
+    setForgotError('');
+    if (inputOtp.trim() !== sentOtp) {
+      setForgotError('Mã OTP không chính xác!');
+      return;
+    }
+    setForgotStep(3);
+  };
+
+  const handleResetPass = async () => {
+    setForgotError('');
+    if (newPassword.length < 6) {
+      setForgotError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setForgotError('Mật khẩu nhập lại không khớp.');
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      await resetUserPassword(targetUserId, newPassword);
+      Alert.alert('Thành công', 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.');
+      closeForgot();
+    } catch (err) {
+      setForgotError(err instanceof Error ? err.message : 'Không thể lưu mật khẩu mới.');
+    } finally {
+      setForgotLoading(false);
     }
   };
 
@@ -103,12 +236,41 @@ export default function LoginScreen({ navigation }: Props) {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity onPress={handleLogin} disabled={loading} style={styles.submitBtn}>
+            <TouchableOpacity
+              onPress={handleLogin}
+              disabled={loading || googleLoading}
+              style={styles.submitBtn}
+            >
               {loading ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
                 <Text style={styles.submitText}>ĐĂNG NHẬP</Text>
               )}
+            </TouchableOpacity>
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>HOẶC</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <TouchableOpacity
+              onPress={handleGoogleLogin}
+              disabled={loading || googleLoading}
+              style={styles.googleBtn}
+            >
+              {googleLoading ? (
+                <ActivityIndicator color="#0284c7" />
+              ) : (
+                <>
+                  <Ionicons name="logo-google" size={18} color="#ea4335" />
+                  <Text style={styles.googleText}>Đăng nhập bằng Google</Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setShowForgot(true)} style={styles.forgotLink}>
+              <Text style={styles.forgotLinkText}>Quên mật khẩu?</Text>
             </TouchableOpacity>
 
             <View style={styles.footerRow}>
@@ -120,6 +282,98 @@ export default function LoginScreen({ navigation }: Props) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Modal Quên Mật Khẩu 3 Bước OTP */}
+      <Modal visible={showForgot} animationType="fade" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={styles.modalTitle}>KHÔI PHỤC MẬT KHẨU</Text>
+              <TouchableOpacity onPress={closeForgot}>
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            {forgotError ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{forgotError}</Text>
+              </View>
+            ) : null}
+
+            {forgotStep === 1 && (
+              <>
+                <Text style={styles.modalDesc}>
+                  Nhập Email đã đăng ký tài khoản để nhận mã xác nhận OTP 6 số.
+                </Text>
+                <TextInput
+                  value={forgotEmail}
+                  onChangeText={setForgotEmail}
+                  placeholder="email@gmail.com"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+                <TouchableOpacity onPress={handleSendOtp} disabled={forgotLoading} style={styles.submitBtn}>
+                  <Text style={styles.submitText}>
+                    {forgotLoading ? 'ĐANG GỬI MÃ...' : 'GỬI MÃ XÁC NHẬN'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {forgotStep === 2 && (
+              <>
+                <Text style={styles.modalDesc}>
+                  Mã xác nhận đã gửi tới {forgotEmail}. Kiểm tra hộp thư đến hoặc thư rác.
+                </Text>
+                <TextInput
+                  value={inputOtp}
+                  onChangeText={setInputOtp}
+                  placeholder="Nhập 6 số OTP"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  style={[styles.input, { textAlign: 'center', fontSize: 18, fontWeight: '800', letterSpacing: 4 }]}
+                />
+                <TouchableOpacity onPress={handleVerifyOtp} style={styles.submitBtn}>
+                  <Text style={styles.submitText}>XÁC NHẬN MÃ OTP</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {forgotStep === 3 && (
+              <>
+                <Text style={styles.label}>Mật khẩu mới *</Text>
+                <TextInput
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  placeholder="Tối thiểu 6 ký tự"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry
+                  style={styles.input}
+                />
+                <Text style={styles.label}>Xác nhận mật khẩu mới *</Text>
+                <TextInput
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="Nhập lại mật khẩu"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry
+                  style={styles.input}
+                />
+                <TouchableOpacity
+                  onPress={handleResetPass}
+                  disabled={forgotLoading}
+                  style={[styles.submitBtn, { backgroundColor: '#10b981' }]}
+                >
+                  <Text style={styles.submitText}>{forgotLoading ? 'ĐANG LƯU...' : 'ĐỔI MẬT KHẨU'}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -162,7 +416,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: { fontSize: 20, fontWeight: '900', color: '#0c4a6e', textAlign: 'center' },
-  sub: { fontSize: 13, color: '#0369a1', textAlign: 'center', marginTop: 4, marginBottom: 20, fontWeight: '600' },
+  sub: { fontSize: 13, color: '#0369a1', textAlign: 'center', marginTop: 4, marginBottom: 18, fontWeight: '600' },
   errorBox: {
     backgroundColor: '#fef2f2',
     borderColor: '#fecdd3',
@@ -182,7 +436,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#0f172a',
     backgroundColor: '#f8fafc',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   passWrap: {
     flexDirection: 'row',
@@ -191,7 +445,7 @@ const styles = StyleSheet.create({
     borderColor: '#bae6fd',
     borderRadius: 10,
     backgroundColor: '#f8fafc',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   passInput: { flex: 1, paddingHorizontal: 13, paddingVertical: 11, fontSize: 15, color: '#0f172a' },
   eyeBtn: { paddingHorizontal: 12 },
@@ -202,7 +456,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   submitText: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
-  footerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 18 },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 16 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: '#cbd5e1' },
+  dividerText: { fontSize: 11.5, fontWeight: '700', color: '#64748b' },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  googleText: { color: '#1e293b', fontWeight: '700', fontSize: 14.5 },
+  forgotLink: { alignItems: 'center', marginTop: 16 },
+  forgotLinkText: { color: '#0284c7', fontSize: 13.5, fontWeight: '700' },
+  footerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 14 },
   footerText: { color: '#64748b', fontSize: 13.5 },
   linkText: { color: '#0284c7', fontWeight: '800', fontSize: 13.5 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(12, 74, 110, 0.72)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    padding: 20,
+    gap: 8,
+  },
+  modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  modalTitle: { fontSize: 16, fontWeight: '900', color: '#0c4a6e' },
+  modalDesc: { fontSize: 13.5, color: '#475569', lineHeight: 20, marginBottom: 8 },
 });

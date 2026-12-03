@@ -13,15 +13,23 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { registerUser } from '../services/api';
+import {
+  fetchGoogleSessionByToken,
+  getGoogleAuthStartUrl,
+  registerUser,
+} from '../services/api';
 import { useApp } from '../context/AppContext';
 import type { RootStackParamList } from '../navigation/types';
+
+WebBrowser.maybeCompleteAuthSession();
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>;
 
 export default function RegisterScreen({ navigation }: Props) {
-  const { isOffline } = useApp();
+  const { isOffline, signIn } = useApp();
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
@@ -29,6 +37,7 @@ export default function RegisterScreen({ navigation }: Props) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleRegister = async () => {
     if (isOffline) {
@@ -64,6 +73,35 @@ export default function RegisterScreen({ navigation }: Props) {
       Alert.alert('Thông báo', err instanceof Error ? err.message : 'Đăng ký thất bại.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleContinue = async () => {
+    if (isOffline) {
+      Alert.alert('Đang ngoại tuyến', 'Vui lòng kết nối mạng để tiếp tục với Google.');
+      return;
+    }
+    setGoogleLoading(true);
+    try {
+      const redirectUrl = Linking.createURL('auth');
+      const authUrl = getGoogleAuthStartUrl(redirectUrl);
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      if (result.type === 'success' && result.url) {
+        const parsed = Linking.parse(result.url);
+        const token = typeof parsed.queryParams?.token === 'string' ? parsed.queryParams.token : '';
+        if (!token) {
+          Alert.alert('Thông báo', 'Không hoàn tất được xác thực Google.');
+          return;
+        }
+        const user = await fetchGoogleSessionByToken(token);
+        await signIn(user);
+        Alert.alert('Thành công', `Chào mừng ${user.username}!`);
+        navigation.goBack();
+      }
+    } catch (err) {
+      Alert.alert('Thông báo', err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -144,11 +182,36 @@ export default function RegisterScreen({ navigation }: Props) {
               style={styles.input}
             />
 
-            <TouchableOpacity onPress={handleRegister} disabled={loading} style={styles.submitBtn}>
+            <TouchableOpacity
+              onPress={handleRegister}
+              disabled={loading || googleLoading}
+              style={styles.submitBtn}
+            >
               {loading ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
                 <Text style={styles.submitText}>ĐĂNG KÝ NGAY</Text>
+              )}
+            </TouchableOpacity>
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>HOẶC</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <TouchableOpacity
+              onPress={handleGoogleContinue}
+              disabled={loading || googleLoading}
+              style={styles.googleBtn}
+            >
+              {googleLoading ? (
+                <ActivityIndicator color="#0284c7" />
+              ) : (
+                <>
+                  <Ionicons name="logo-google" size={18} color="#ea4335" />
+                  <Text style={styles.googleText}>Tiếp tục với Google</Text>
+                </>
               )}
             </TouchableOpacity>
 
@@ -209,6 +272,21 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   submitText: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 16 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: '#cbd5e1' },
+  dividerText: { fontSize: 11.5, fontWeight: '700', color: '#64748b' },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  googleText: { color: '#1e293b', fontWeight: '700', fontSize: 14.5 },
   footerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
   footerText: { color: '#64748b', fontSize: 13.5 },
   linkText: { color: '#0284c7', fontWeight: '800', fontSize: 13.5 },

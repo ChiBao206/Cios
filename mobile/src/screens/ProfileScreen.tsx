@@ -15,13 +15,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { Order } from '../types';
+import type { Order, SupportTicket } from '../types';
 import { useApp } from '../context/AppContext';
 import {
+  changeUserPassword,
+  fetchSupports,
   fetchUserOrders,
   formatCurrency,
   getProductImage,
   getProductKey,
+  submitSupportTicket,
+  updateOrderStatus,
   updateUserProfile,
 } from '../services/api';
 import OfflineNotice from '../components/OfflineNotice';
@@ -33,13 +37,28 @@ export default function ProfileScreen() {
   const navigation = useNavigation<NavProp>();
   const { user, favorites, signOut, updateUserLocal, addToCart, toggleFavorite, isOffline } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'orders' | 'favorites' | 'info'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'favorites' | 'support' | 'info'>('orders');
+  const [orderSubTab, setOrderSubTab] = useState<'active' | 'done' | 'cancelled'>('active');
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [supports, setSupports] = useState<SupportTicket[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const [supportIssue, setSupportIssue] = useState('');
+  const [sendingSupport, setSendingSupport] = useState(false);
+
   const [editUsername, setEditUsername] = useState(user?.username || '');
   const [editPhone, setEditPhone] = useState(user?.phone || '');
   const [editEmail, setEditEmail] = useState(user?.email || '');
   const [savingInfo, setSavingInfo] = useState(false);
+
+  const [oldPass, setOldPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
+  const [changingPass, setChangingPass] = useState(false);
+
+  const isAdmin =
+    Boolean(user) &&
+    (String(user?.role) === '1' || String(user?.role || '').toLowerCase() === 'admin');
 
   useEffect(() => {
     if (user) {
@@ -49,23 +68,95 @@ export default function ProfileScreen() {
     }
   }, [user]);
 
-  const loadOrders = useCallback(async () => {
-    if (!user?.phone) {
-      setOrders([]);
-      return;
-    }
-    setLoadingOrders(true);
+  const loadAccountData = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
     try {
-      const list = await fetchUserOrders(user.phone);
-      setOrders(list);
+      const [orderList, supportList] = await Promise.all([
+        user.phone ? fetchUserOrders(user.phone) : Promise.resolve([]),
+        fetchSupports(),
+      ]);
+      setOrders(orderList);
+      setSupports(
+        supportList.filter(
+          (s) => s.customer === user.username || (user.phone && s.phone === user.phone)
+        )
+      );
     } finally {
-      setLoadingOrders(false);
+      setLoading(false);
     }
-  }, [user?.phone]);
+  }, [user]);
 
   useEffect(() => {
-    loadOrders();
-  }, [loadOrders]);
+    loadAccountData();
+  }, [loadAccountData]);
+
+  const handleCancelOrder = (orderId: string) => {
+    if (isOffline) {
+      Alert.alert('Không có mạng', 'Vui lòng kết nối mạng để hủy đơn.');
+      return;
+    }
+    Alert.alert('Xác nhận hủy đơn', 'Bạn có chắc chắn muốn hủy đơn hàng này?', [
+      { text: 'Không', style: 'cancel' },
+      {
+        text: 'Hủy đơn',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await updateOrderStatus(orderId, 'Đã hủy');
+            setOrders((prev) =>
+              prev.map((o) => (String(o._id || o.id) === orderId ? { ...o, status: 'Đã hủy' } : o))
+            );
+            Alert.alert('Thành công', 'Đã hủy đơn hàng.');
+          } catch (err) {
+            Alert.alert('Lỗi', err instanceof Error ? err.message : 'Không thể hủy đơn.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleReorder = (order: Order) => {
+    if (!order.items || order.items.length === 0) {
+      Alert.alert('Thông báo', 'Đơn hàng này không có chi tiết sản phẩm để mua lại.');
+      return;
+    }
+    order.items.forEach((item) => {
+      addToCart(
+        {
+          _id: item._id,
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          image: item.image,
+        },
+        Number(item.cartQty || item.quantity || 1)
+      );
+    });
+    navigation.navigate('MainTabs', { screen: 'CartTab' });
+  };
+
+  const handleSendSupport = async () => {
+    if (isOffline) {
+      Alert.alert('Không có mạng', 'Vui lòng kết nối mạng để gửi tin nhắn.');
+      return;
+    }
+    if (!user || !supportIssue.trim()) return;
+    setSendingSupport(true);
+    try {
+      const created = await submitSupportTicket({
+        customer: user.username,
+        phone: user.phone || 'Chưa cập nhật',
+        issue: supportIssue.trim(),
+      });
+      setSupports((prev) => [...prev, created]);
+      setSupportIssue('');
+    } catch (err) {
+      Alert.alert('Thông báo', err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.');
+    } finally {
+      setSendingSupport(false);
+    }
+  };
 
   const handleSaveProfile = async () => {
     if (isOffline) {
@@ -92,6 +183,41 @@ export default function ProfileScreen() {
     }
   };
 
+  const handleChangePassword = async () => {
+    if (isOffline) {
+      Alert.alert('Không có mạng', 'Vui lòng kết nối mạng để đổi mật khẩu.');
+      return;
+    }
+    if (!user) return;
+    if (newPass.length < 6) {
+      Alert.alert('Mật khẩu yếu', 'Mật khẩu mới phải dài ít nhất 6 ký tự.');
+      return;
+    }
+    if (newPass !== confirmPass) {
+      Alert.alert('Không khớp', 'Mật khẩu nhập lại không khớp.');
+      return;
+    }
+    setChangingPass(true);
+    try {
+      await changeUserPassword(String(user._id || user.id), oldPass, newPass);
+      setOldPass('');
+      setNewPass('');
+      setConfirmPass('');
+      Alert.alert('Thành công', 'Đổi mật khẩu thành công!');
+    } catch (err) {
+      Alert.alert('Thông báo', err instanceof Error ? err.message : 'Đổi mật khẩu thất bại.');
+    } finally {
+      setChangingPass(false);
+    }
+  };
+
+  const filteredOrders = orders.filter((o) => {
+    const st = (o.status || 'Chờ xử lý').toLowerCase();
+    if (orderSubTab === 'cancelled') return st.includes('hủy') || st.includes('cancel');
+    if (orderSubTab === 'done') return st.includes('giao') || st.includes('hoàn') || st.includes('vận chuyển');
+    return !st.includes('hủy') && !st.includes('cancel') && !st.includes('hoàn');
+  });
+
   if (!user) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -100,12 +226,10 @@ export default function ProfileScreen() {
         </View>
         <OfflineNotice />
         <View style={styles.guestBox}>
-          <View style={styles.guestIcon}>
-            <Ionicons name="person-circle-outline" size={72} color="#0284c7" />
-          </View>
+          <Ionicons name="person-circle-outline" size={76} color="#0284c7" />
           <Text style={styles.guestTitle}>Chào mừng đến với CIOs Camera</Text>
           <Text style={styles.guestSub}>
-            Đăng nhập để theo dõi đơn hàng, đồng bộ giỏ hàng và danh sách yêu thích của bạn.
+            Đăng nhập bằng tài khoản hoặc Google để theo dõi đơn hàng, đồng bộ giỏ hàng và nhận hỗ trợ trực tiếp.
           </Text>
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.primaryBtn}>
             <Text style={styles.primaryBtnText}>Đăng nhập</Text>
@@ -143,10 +267,10 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={loadingOrders} onRefresh={loadOrders} colors={['#0284c7']} />
+          <RefreshControl refreshing={loading} onRefresh={loadAccountData} colors={['#0284c7']} />
         }
       >
-        {/* User Summary Card */}
+        {/* User Card */}
         <View style={styles.userCard}>
           {avatarUri ? (
             <Image source={{ uri: avatarUri }} style={styles.avatarImg} />
@@ -162,18 +286,28 @@ export default function ProfileScreen() {
             <Text style={styles.userEmail}>{user.email}</Text>
             <View style={styles.rolePill}>
               <Text style={styles.roleText}>
-                {String(user.role) === '1' ? 'Quản trị viên' : 'Khách hàng thân thiết'}
+                {isAdmin ? 'Quản trị viên' : 'Khách hàng thân thiết'}
               </Text>
             </View>
           </View>
         </View>
 
+        {/* Admin Dashboard Entry */}
+        {isAdmin && (
+          <TouchableOpacity onPress={() => navigation.navigate('Admin')} style={styles.adminEntryBtn}>
+            <Ionicons name="settings" size={18} color="#ffffff" />
+            <Text style={styles.adminEntryText}>MỞ TRANG QUẢN TRỊ (ADMIN DASHBOARD)</Text>
+            <Ionicons name="chevron-forward" size={18} color="#ffffff" />
+          </TouchableOpacity>
+        )}
+
         {/* Sub-navigation Tabs */}
-        <View style={styles.tabRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
           {[
             { key: 'orders' as const, label: `Đơn hàng (${orders.length})` },
             { key: 'favorites' as const, label: `Yêu thích (${favorites.length})` },
-            { key: 'info' as const, label: 'Thông tin' },
+            { key: 'support' as const, label: `Hỗ trợ (${supports.length})` },
+            { key: 'info' as const, label: 'Hồ sơ & MK' },
           ].map((tab) => {
             const active = activeTab === tab.key;
             return (
@@ -186,40 +320,75 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
 
         {activeTab === 'orders' && (
           <View style={styles.section}>
+            <View style={styles.subTabRow}>
+              {[
+                { key: 'active' as const, label: 'Đang xử lý' },
+                { key: 'done' as const, label: 'Đang/Đã giao' },
+                { key: 'cancelled' as const, label: 'Đã hủy' },
+              ].map((st) => (
+                <TouchableOpacity
+                  key={st.key}
+                  onPress={() => setOrderSubTab(st.key)}
+                  style={[styles.subTab, orderSubTab === st.key && styles.subTabActive]}
+                >
+                  <Text style={[styles.subTabText, orderSubTab === st.key && styles.subTabTextActive]}>
+                    {st.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             {!user.phone ? (
               <View style={styles.infoNotice}>
                 <Text style={styles.infoNoticeText}>
-                  Bạn chưa cập nhật số điện thoại. Hãy sang tab "Thông tin" để thêm SĐT và xem đơn hàng.
+                  Bạn chưa cập nhật số điện thoại. Hãy sang tab "Hồ sơ & MK" để thêm SĐT và xem đơn hàng.
                 </Text>
               </View>
-            ) : loadingOrders && orders.length === 0 ? (
+            ) : loading && orders.length === 0 ? (
               <ActivityIndicator color="#0284c7" style={{ marginVertical: 20 }} />
-            ) : orders.length === 0 ? (
-              <Text style={styles.emptyText}>Bạn chưa có đơn hàng nào.</Text>
+            ) : filteredOrders.length === 0 ? (
+              <Text style={styles.emptyText}>Không có đơn hàng nào trong mục này.</Text>
             ) : (
-              orders.map((order, idx) => (
-                <View key={order._id || idx} style={styles.orderCard}>
-                  <View style={styles.orderHead}>
-                    <Text style={styles.orderCode}>
-                      Đơn #{String(order._id || order.id || '').slice(-6).toUpperCase()}
+              filteredOrders.map((order, idx) => {
+                const oid = String(order._id || order.id || idx);
+                const statusLower = (order.status || 'Chờ xử lý').toLowerCase();
+                const isCancelled = statusLower.includes('hủy');
+                return (
+                  <View key={oid} style={styles.orderCard}>
+                    <View style={styles.orderHead}>
+                      <Text style={styles.orderCode}>Đơn #{oid.slice(-6).toUpperCase()}</Text>
+                      <View style={styles.statusBadge}>
+                        <Text style={styles.statusText}>{order.status || 'Chờ xử lý'}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.orderMeta}>
+                      Ngày: {order.createdAt ? new Date(order.createdAt).toLocaleDateString('vi-VN') : 'Hôm nay'}
                     </Text>
-                    <View style={styles.statusBadge}>
-                      <Text style={styles.statusText}>{order.status || 'Chờ xử lý'}</Text>
+                    <Text style={styles.orderMeta} numberOfLines={2}>
+                      Địa chỉ: {order.shipping_address}
+                    </Text>
+                    <Text style={styles.orderTotal}>Tổng: {formatCurrency(order.total_money)}</Text>
+
+                    <View style={styles.orderActions}>
+                      {!isCancelled && statusLower.includes('chờ') && (
+                        <TouchableOpacity
+                          onPress={() => handleCancelOrder(oid)}
+                          style={styles.cancelBtn}
+                        >
+                          <Text style={styles.cancelBtnText}>Hủy đơn</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity onPress={() => handleReorder(order)} style={styles.reorderBtn}>
+                        <Text style={styles.reorderBtnText}>Mua lại</Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
-                  <Text style={styles.orderMeta}>
-                    Ngày đặt: {order.createdAt ? new Date(order.createdAt).toLocaleDateString('vi-VN') : 'Hôm nay'}
-                  </Text>
-                  <Text style={styles.orderMeta} numberOfLines={2}>
-                    Giao tới: {order.shipping_address}
-                  </Text>
-                  <Text style={styles.orderTotal}>Tổng: {formatCurrency(order.total_money)}</Text>
-                </View>
-              ))
+                );
+              })
             )}
           </View>
         )}
@@ -260,33 +429,104 @@ export default function ProfileScreen() {
           </View>
         )}
 
+        {activeTab === 'support' && (
+          <View style={styles.section}>
+            {supports.map((s, idx) => (
+              <View key={s._id || idx} style={styles.supportCard}>
+                <Text style={styles.supportQ}>Bạn: {s.issue}</Text>
+                {s.admin_reply ? (
+                  <View style={styles.replyBox}>
+                    <Text style={styles.replyText}>Admin: {s.admin_reply}</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.waitingText}>Đang chờ quản trị viên phản hồi...</Text>
+                )}
+              </View>
+            ))}
+
+            <View style={styles.formCard}>
+              <Text style={styles.label}>Gửi tin nhắn hỗ trợ mới</Text>
+              <TextInput
+                value={supportIssue}
+                onChangeText={setSupportIssue}
+                placeholder="Nhập câu hỏi hoặc vấn đề của bạn..."
+                placeholderTextColor="#94a3b8"
+                multiline
+                style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]}
+              />
+              <TouchableOpacity
+                onPress={handleSendSupport}
+                disabled={sendingSupport}
+                style={styles.primaryBtn}
+              >
+                <Text style={styles.primaryBtnText}>{sendingSupport ? 'Đang gửi...' : 'Gửi tin nhắn'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {activeTab === 'info' && (
-          <View style={styles.formCard}>
-            <Text style={styles.label}>Tên hiển thị / Tên đăng nhập</Text>
-            <TextInput value={editUsername} onChangeText={setEditUsername} style={styles.input} />
+          <View style={{ gap: 14 }}>
+            <View style={styles.formCard}>
+              <Text style={styles.cardHeading}>Cập nhật hồ sơ</Text>
+              <Text style={styles.label}>Tên hiển thị / Tên đăng nhập</Text>
+              <TextInput value={editUsername} onChangeText={setEditUsername} style={styles.input} />
+              <Text style={styles.label}>Số điện thoại</Text>
+              <TextInput
+                value={editPhone}
+                onChangeText={setEditPhone}
+                keyboardType="phone-pad"
+                placeholder="Nhập số điện thoại..."
+                placeholderTextColor="#94a3b8"
+                style={styles.input}
+              />
+              <Text style={styles.label}>Email</Text>
+              <TextInput
+                value={editEmail}
+                onChangeText={setEditEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                style={styles.input}
+              />
+              <TouchableOpacity onPress={handleSaveProfile} disabled={savingInfo} style={styles.primaryBtn}>
+                <Text style={styles.primaryBtnText}>{savingInfo ? 'Đang lưu...' : 'Lưu thông tin'}</Text>
+              </TouchableOpacity>
+            </View>
 
-            <Text style={styles.label}>Số điện thoại</Text>
-            <TextInput
-              value={editPhone}
-              onChangeText={setEditPhone}
-              keyboardType="phone-pad"
-              placeholder="Nhập số điện thoại..."
-              placeholderTextColor="#94a3b8"
-              style={styles.input}
-            />
-
-            <Text style={styles.label}>Email</Text>
-            <TextInput
-              value={editEmail}
-              onChangeText={setEditEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={styles.input}
-            />
-
-            <TouchableOpacity onPress={handleSaveProfile} disabled={savingInfo} style={styles.primaryBtn}>
-              <Text style={styles.primaryBtnText}>{savingInfo ? 'Đang lưu...' : 'Lưu thông tin'}</Text>
-            </TouchableOpacity>
+            <View style={styles.formCard}>
+              <Text style={styles.cardHeading}>Đổi mật khẩu</Text>
+              <TextInput
+                value={oldPass}
+                onChangeText={setOldPass}
+                placeholder="Mật khẩu hiện tại"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry
+                style={styles.input}
+              />
+              <TextInput
+                value={newPass}
+                onChangeText={setNewPass}
+                placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry
+                style={styles.input}
+              />
+              <TextInput
+                value={confirmPass}
+                onChangeText={setConfirmPass}
+                placeholder="Nhập lại mật khẩu mới"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry
+                style={styles.input}
+              />
+              <TouchableOpacity
+                onPress={handleChangePassword}
+                disabled={changingPass}
+                style={[styles.primaryBtn, { backgroundColor: '#0c4a6e' }]}
+              >
+                <Text style={styles.primaryBtnText}>{changingPass ? 'Đang đổi...' : 'Đổi mật khẩu'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
       </ScrollView>
@@ -310,7 +550,6 @@ const styles = StyleSheet.create({
   logoutBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   logoutText: { color: '#ef4444', fontWeight: '700', fontSize: 13.5 },
   guestBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  guestIcon: { marginBottom: 4 },
   guestTitle: { fontSize: 19, fontWeight: '800', color: '#0c4a6e', textAlign: 'center' },
   guestSub: { fontSize: 13.5, color: '#475569', textAlign: 'center', lineHeight: 20, marginBottom: 8 },
   primaryBtn: {
@@ -331,7 +570,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
   outlineBtnText: { color: '#0284c7', fontWeight: '800', fontSize: 15 },
-  scrollContent: { padding: 14, gap: 14, paddingBottom: 28 },
+  scrollContent: { padding: 14, gap: 12, paddingBottom: 28 },
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -363,19 +602,38 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   roleText: { fontSize: 11, fontWeight: '700', color: '#0369a1' },
-  tabRow: { flexDirection: 'row', gap: 8 },
+  adminEntryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#7c3aed',
+    borderRadius: 14,
+    padding: 14,
+  },
+  adminEntryText: { flex: 1, marginLeft: 10, color: '#ffffff', fontWeight: '800', fontSize: 13.5 },
+  tabRow: { gap: 8, paddingVertical: 2 },
   tabBtn: {
-    flex: 1,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: 10,
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#cbd5e1',
-    alignItems: 'center',
   },
   tabBtnActive: { backgroundColor: '#0284c7', borderColor: '#0284c7' },
   tabText: { fontSize: 12.5, fontWeight: '700', color: '#475569' },
   tabTextActive: { color: '#ffffff' },
+  subTabRow: { flexDirection: 'row', gap: 6 },
+  subTab: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#e0f2fe',
+    alignItems: 'center',
+  },
+  subTabActive: { backgroundColor: '#0c4a6e' },
+  subTabText: { fontSize: 12, fontWeight: '700', color: '#0369a1' },
+  subTabTextActive: { color: '#ffffff' },
   section: { gap: 10 },
   emptyText: { textAlign: 'center', color: '#64748b', marginTop: 20, fontSize: 14 },
   infoNotice: {
@@ -400,6 +658,23 @@ const styles = StyleSheet.create({
   statusText: { fontSize: 11.5, fontWeight: '700', color: '#0369a1' },
   orderMeta: { fontSize: 13, color: '#475569' },
   orderTotal: { fontSize: 15, fontWeight: '800', color: '#e11d48', marginTop: 4 },
+  orderActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  cancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecdd3',
+  },
+  cancelBtnText: { color: '#ef4444', fontWeight: '700', fontSize: 12.5 },
+  reorderBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#0284c7',
+  },
+  reorderBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 12.5 },
   favCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -415,6 +690,18 @@ const styles = StyleSheet.create({
   favPrice: { fontSize: 13.5, fontWeight: '800', color: '#e11d48', marginTop: 3 },
   miniBtn: { backgroundColor: '#0284c7', padding: 8, borderRadius: 8 },
   miniDelBtn: { backgroundColor: '#fef2f2', padding: 8, borderRadius: 8 },
+  supportCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    gap: 8,
+  },
+  supportQ: { fontSize: 14, fontWeight: '700', color: '#0c4a6e' },
+  replyBox: { backgroundColor: '#ecfdf5', padding: 10, borderRadius: 8 },
+  replyText: { color: '#065f46', fontSize: 13.5, fontWeight: '600' },
+  waitingText: { color: '#64748b', fontSize: 12.5, fontStyle: 'italic' },
   formCard: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
@@ -423,6 +710,7 @@ const styles = StyleSheet.create({
     borderColor: '#bae6fd',
     gap: 10,
   },
+  cardHeading: { fontSize: 15.5, fontWeight: '800', color: '#0c4a6e' },
   label: { fontSize: 13, fontWeight: '700', color: '#0c4a6e' },
   input: {
     borderWidth: 1,

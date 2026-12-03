@@ -9,6 +9,8 @@ import {
   escapeRegex,
   getGoogleOAuthConfig,
   getRequestOrigin,
+  isAllowedMobileRedirect,
+  OAUTH_MOBILE_REDIRECT_COOKIE,
   OAUTH_PENDING_COOKIE,
   OAUTH_STATE_COOKIE,
   safeEqualStrings,
@@ -25,33 +27,40 @@ interface GoogleUserInfo {
   picture?: string;
 }
 
-function redirectLoginError(origin: string, errorCode: string): NextResponse {
-  const res = NextResponse.redirect(`${origin}/login?google_error=${encodeURIComponent(errorCode)}`);
+function redirectLoginError(origin: string, errorCode: string, mobileRedirect: string | null): NextResponse {
+  const target = mobileRedirect
+    ? `${mobileRedirect}${mobileRedirect.includes('?') ? '&' : '?'}google_error=${encodeURIComponent(errorCode)}`
+    : `${origin}/login?google_error=${encodeURIComponent(errorCode)}`;
+  const res = NextResponse.redirect(target);
   res.cookies.delete(OAUTH_STATE_COOKIE);
+  res.cookies.delete(OAUTH_MOBILE_REDIRECT_COOKIE);
   return res;
 }
 
 export async function GET(req: Request) {
   const origin = getRequestOrigin(req);
   const config = getGoogleOAuthConfig();
+  const cookieStore = await cookies();
+  const mobileRedirect = isAllowedMobileRedirect(
+    cookieStore.get(OAUTH_MOBILE_REDIRECT_COOKIE)?.value
+  );
 
   if (!config) {
-    return redirectLoginError(origin, 'missing_config');
+    return redirectLoginError(origin, 'missing_config', mobileRedirect);
   }
 
   const { searchParams } = new URL(req.url);
   const oauthError = searchParams.get('error');
   if (oauthError) {
-    return redirectLoginError(origin, 'cancelled');
+    return redirectLoginError(origin, 'cancelled', mobileRedirect);
   }
 
   const code = searchParams.get('code');
   const state = searchParams.get('state') || undefined;
-  const cookieStore = await cookies();
   const expectedState = cookieStore.get(OAUTH_STATE_COOKIE)?.value;
 
   if (!code || !safeEqualStrings(state, expectedState)) {
-    return redirectLoginError(origin, 'invalid_state');
+    return redirectLoginError(origin, 'invalid_state', mobileRedirect);
   }
 
   try {
@@ -71,12 +80,12 @@ export async function GET(req: Request) {
     if (!tokenRes.ok) {
       const errText = await tokenRes.text().catch(() => '');
       console.error('Google token exchange failed:', tokenRes.status, errText);
-      return redirectLoginError(origin, 'auth_failed');
+      return redirectLoginError(origin, 'auth_failed', mobileRedirect);
     }
 
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenData.access_token) {
-      return redirectLoginError(origin, 'auth_failed');
+      return redirectLoginError(origin, 'auth_failed', mobileRedirect);
     }
 
     const userInfoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
@@ -85,12 +94,12 @@ export async function GET(req: Request) {
 
     if (!userInfoRes.ok) {
       console.error('Google userinfo fetch failed:', userInfoRes.status);
-      return redirectLoginError(origin, 'auth_failed');
+      return redirectLoginError(origin, 'auth_failed', mobileRedirect);
     }
 
     const profile = (await userInfoRes.json()) as GoogleUserInfo;
     if (!profile.email || profile.email_verified === false) {
-      return redirectLoginError(origin, 'email_unverified');
+      return redirectLoginError(origin, 'email_unverified', mobileRedirect);
     }
 
     const normalizedEmail = profile.email.trim().toLowerCase();
@@ -146,7 +155,7 @@ export async function GET(req: Request) {
     }
 
     if (!user) {
-      return redirectLoginError(origin, 'auth_failed');
+      return redirectLoginError(origin, 'auth_failed', mobileRedirect);
     }
 
     const pendingToken = signOAuthPayload(
@@ -154,8 +163,19 @@ export async function GET(req: Request) {
       config.clientSecret
     );
 
+    if (mobileRedirect) {
+      const sep = mobileRedirect.includes('?') ? '&' : '?';
+      const mobileRes = NextResponse.redirect(
+        `${mobileRedirect}${sep}google=success&token=${encodeURIComponent(pendingToken)}`
+      );
+      mobileRes.cookies.delete(OAUTH_STATE_COOKIE);
+      mobileRes.cookies.delete(OAUTH_MOBILE_REDIRECT_COOKIE);
+      return mobileRes;
+    }
+
     const response = NextResponse.redirect(`${origin}/login?google=success`);
     response.cookies.delete(OAUTH_STATE_COOKIE);
+    response.cookies.delete(OAUTH_MOBILE_REDIRECT_COOKIE);
     response.cookies.set(OAUTH_PENDING_COOKIE, pendingToken, {
       httpOnly: true,
       sameSite: 'lax',
@@ -167,6 +187,6 @@ export async function GET(req: Request) {
     return response;
   } catch (error) {
     console.error('Google OAuth callback error:', error);
-    return redirectLoginError(origin, 'auth_failed');
+    return redirectLoginError(origin, 'auth_failed', mobileRedirect);
   }
 }

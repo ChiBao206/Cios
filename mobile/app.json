@@ -2,15 +2,11 @@
   "expo": {
     "name": "CIOs Camera",
     "slug": "cios-camera",
+    "scheme": "cios-camera",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0c4a6e"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.cios.camera"
@@ -29,7 +25,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ]
   }
 }

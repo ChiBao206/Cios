@@ -2,23 +2,26 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   CartItem,
   Category,
+  LocationItem,
   Order,
   Product,
   ProjectItem,
   ReviewItem,
   StoreSettings,
+  SupportTicket,
   User,
   VoucherInfo,
 } from '../types';
 
-const API_BASE_URL = 'https://cios-vert.vercel.app';
-const REQUEST_TIMEOUT_MS = 10000;
+export const API_BASE_URL = 'https://cios-vert.vercel.app';
+const REQUEST_TIMEOUT_MS = 12000;
 
 const CACHE_KEYS = {
   PRODUCTS: 'cios_cache_products',
   CATEGORIES: 'cios_cache_categories',
   PROJECTS: 'cios_cache_projects',
   SETTINGS: 'cios_cache_settings',
+  VOUCHERS: 'cios_cache_vouchers',
 };
 
 export function getProductKey(product: Pick<Product, '_id' | 'id' | 'name'>): string {
@@ -55,7 +58,8 @@ async function fetchWithTimeout(path: string, init?: RequestInit): Promise<Respo
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(`${API_BASE_URL}${path}`, {
+    const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
+    return await fetch(url, {
       ...init,
       signal: controller.signal,
     });
@@ -67,9 +71,7 @@ async function fetchWithTimeout(path: string, init?: RequestInit): Promise<Respo
 async function fetchJsonWithCache<T>(path: string, cacheKey: string, fallback: T): Promise<{ data: T; fromCache: boolean }> {
   try {
     const res = await fetchWithTimeout(path);
-    if (!res.ok) {
-      throw new Error('request_failed');
-    }
+    if (!res.ok) throw new Error('request_failed');
     const data = (await res.json()) as T;
     await AsyncStorage.setItem(cacheKey, JSON.stringify(data)).catch(() => {});
     return { data, fromCache: false };
@@ -79,13 +81,16 @@ async function fetchJsonWithCache<T>(path: string, cacheKey: string, fallback: T
       try {
         return { data: JSON.parse(cachedRaw) as T, fromCache: true };
       } catch {
-        // Ignore malformed cache
+        // ignore invalid json
       }
     }
     return { data: fallback, fromCache: true };
   }
 }
 
+// ==========================================
+// CATALOG: PRODUCTS, CATEGORIES, PROJECTS, SETTINGS, VOUCHERS
+// ==========================================
 export async function fetchProducts(): Promise<{ data: Product[]; fromCache: boolean }> {
   return fetchJsonWithCache<Product[]>('/api/products', CACHE_KEYS.PRODUCTS, []);
 }
@@ -100,6 +105,8 @@ export async function fetchProjects(): Promise<{ data: ProjectItem[]; fromCache:
 
 export async function fetchSettings(): Promise<StoreSettings> {
   const { data } = await fetchJsonWithCache<StoreSettings>('/api/settings', CACHE_KEYS.SETTINGS, {
+    saleDays: '1, 11, 15',
+    saleDiscount: 5,
     feeHCM: 30000,
     feeSouth: 50000,
     feeOther: 80000,
@@ -107,9 +114,37 @@ export async function fetchSettings(): Promise<StoreSettings> {
   return data;
 }
 
-export async function fetchReviews(productId: string): Promise<ReviewItem[]> {
+export async function saveSettings(payload: StoreSettings): Promise<StoreSettings> {
+  const res = await fetchWithTimeout('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Không thể lưu cài đặt hệ thống.');
+  return (await res.json()) as StoreSettings;
+}
+
+export async function fetchVouchers(): Promise<VoucherInfo[]> {
+  const { data } = await fetchJsonWithCache<VoucherInfo[]>('/api/vouchers', CACHE_KEYS.VOUCHERS, []);
+  return Array.isArray(data) ? data : [];
+}
+
+export async function validateVoucher(code: string): Promise<VoucherInfo> {
+  const res = await fetchWithTimeout(`/api/vouchers?code=${encodeURIComponent(code.trim().toUpperCase())}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { message?: string }).message || 'Mã giảm giá không hợp lệ.');
+  }
+  return data as VoucherInfo;
+}
+
+// ==========================================
+// REVIEWS
+// ==========================================
+export async function fetchReviews(productId?: string): Promise<ReviewItem[]> {
   try {
-    const res = await fetchWithTimeout(`/api/reviews?product_id=${encodeURIComponent(productId)}`);
+    const query = productId ? `?product_id=${encodeURIComponent(productId)}` : '';
+    const res = await fetchWithTimeout(`/api/reviews${query}`);
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data) ? data : [];
@@ -133,6 +168,22 @@ export async function submitReview(payload: {
     throw new Error('Không thể gửi đánh giá lúc này. Vui lòng thử lại.');
   }
   return (await res.json()) as ReviewItem;
+}
+
+// ==========================================
+// AUTH, GOOGLE OAUTH, OTP FORGOT PASSWORD, PROFILE
+// ==========================================
+export async function fetchAllUsers(): Promise<User[]> {
+  const res = await fetchWithTimeout('/api/users');
+  if (!res.ok) throw new Error('Không thể kết nối máy chủ.');
+  const users = (await res.json()) as Array<User & { password?: string }>;
+  return Array.isArray(users)
+    ? users.map((u) => {
+        const copy = { ...u };
+        delete copy.password;
+        return copy;
+      })
+    : [];
 }
 
 export async function loginUser(usernameOrEmail: string, password: string): Promise<User> {
@@ -195,9 +246,67 @@ export async function registerUser(payload: {
   return safeUser;
 }
 
+export function getGoogleAuthStartUrl(mobileRedirect: string): string {
+  return `${API_BASE_URL}/api/auth/google?mobile_redirect=${encodeURIComponent(mobileRedirect)}`;
+}
+
+export async function fetchGoogleSessionByToken(token: string): Promise<User> {
+  const res = await fetchWithTimeout(`/api/auth/google/session?token=${encodeURIComponent(token)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = (await res.json().catch(() => ({}))) as { user?: User; error?: string };
+  if (!res.ok || !data.user) {
+    throw new Error('Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.');
+  }
+  return data.user;
+}
+
+export async function sendForgotOtp(email: string): Promise<{ otp: string; userId: string }> {
+  const normalized = email.trim().toLowerCase();
+  const res = await fetchWithTimeout('/api/users');
+  if (!res.ok) throw new Error('Không thể kết nối máy chủ.');
+  const users = (await res.json()) as User[];
+  const found = users.find((u) => String(u.email || '').trim().toLowerCase() === normalized);
+  if (!found) {
+    throw new Error('Email này chưa được đăng ký trong hệ thống.');
+  }
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  const mailRes = await fetchWithTimeout('/api/send-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: normalized, otp }),
+  });
+  if (!mailRes.ok) {
+    throw new Error('Không thể gửi email OTP lúc này.');
+  }
+  return { otp, userId: String(found._id || found.id || '') };
+}
+
+export async function resetUserPassword(userId: string, newPassword: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/users?id=${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: newPassword }),
+  });
+  if (!res.ok) {
+    throw new Error('Không thể đặt lại mật khẩu.');
+  }
+}
+
+export async function changeUserPassword(userId: string, oldPass: string, newPass: string): Promise<void> {
+  const resCheck = await fetchWithTimeout('/api/users');
+  if (!resCheck.ok) throw new Error('Không thể kiểm tra mật khẩu cũ.');
+  const users = (await resCheck.json()) as Array<User & { password?: string }>;
+  const current = users.find((u) => String(u._id || u.id) === String(userId));
+  if (!current || current.password !== oldPass) {
+    throw new Error('Mật khẩu hiện tại không đúng.');
+  }
+  await resetUserPassword(userId, newPass);
+}
+
 export async function updateUserProfile(
   userId: string,
-  payload: { username: string; phone: string; email: string }
+  payload: Partial<User> & { password?: string }
 ): Promise<User> {
   const res = await fetchWithTimeout(`/api/users?id=${encodeURIComponent(userId)}`, {
     method: 'PUT',
@@ -213,15 +322,40 @@ export async function updateUserProfile(
   return safeUser;
 }
 
-export async function fetchUserOrders(phone: string): Promise<Order[]> {
-  if (!phone) return [];
-  const res = await fetchWithTimeout('/api/orders');
-  if (!res.ok) return [];
-  const orders = (await res.json()) as Order[];
-  return Array.isArray(orders) ? orders.filter((o) => o.customer_phone === phone) : [];
+export async function deleteUserById(userId: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/users?id=${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Không thể xóa tài khoản.');
 }
 
-export async function createOrder(payload: Omit<Order, '_id' | 'id' | 'createdAt'> & { user_id?: string; email?: string; note?: string }): Promise<Order> {
+// ==========================================
+// ORDERS & VIETNAM PROVINCES
+// ==========================================
+export async function fetchAllOrders(): Promise<Order[]> {
+  try {
+    const res = await fetchWithTimeout('/api/orders');
+    if (!res.ok) return [];
+    const orders = await res.json();
+    return Array.isArray(orders) ? orders : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchUserOrders(phone: string): Promise<Order[]> {
+  if (!phone) return [];
+  const orders = await fetchAllOrders();
+  return orders.filter((o) => o.customer_phone === phone);
+}
+
+export async function createOrder(
+  payload: Omit<Order, '_id' | 'id' | 'createdAt' | 'updatedAt'> & {
+    user_id?: string;
+    email?: string;
+    note?: string;
+  }
+): Promise<Order> {
   const res = await fetchWithTimeout('/api/orders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -233,15 +367,59 @@ export async function createOrder(payload: Omit<Order, '_id' | 'id' | 'createdAt
   return (await res.json()) as Order;
 }
 
-export async function validateVoucher(code: string): Promise<VoucherInfo> {
-  const res = await fetchWithTimeout(`/api/vouchers?code=${encodeURIComponent(code.trim().toUpperCase())}`);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error((data as { message?: string }).message || 'Mã giảm giá không hợp lệ.');
-  }
-  return data as VoucherInfo;
+export async function updateOrderStatus(orderId: string, status: string): Promise<Order> {
+  const res = await fetchWithTimeout(`/api/orders?id=${encodeURIComponent(orderId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) throw new Error('Cập nhật trạng thái đơn hàng thất bại.');
+  return (await res.json()) as Order;
 }
 
+export async function deleteOrder(orderId: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/orders?id=${encodeURIComponent(orderId)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Xóa đơn hàng thất bại.');
+}
+
+export async function fetchProvinces(): Promise<LocationItem[]> {
+  try {
+    const res = await fetchWithTimeout('https://provinces.open-api.vn/api/?depth=1');
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchDistricts(provinceCode: number): Promise<LocationItem[]> {
+  try {
+    const res = await fetchWithTimeout(`https://provinces.open-api.vn/api/p/${provinceCode}?depth=2`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { districts?: LocationItem[] };
+    return Array.isArray(data.districts) ? data.districts : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchWards(districtCode: number): Promise<LocationItem[]> {
+  try {
+    const res = await fetchWithTimeout(`https://provinces.open-api.vn/api/d/${districtCode}?depth=2`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { wards?: LocationItem[] };
+    return Array.isArray(data.wards) ? data.wards : [];
+  } catch {
+    return [];
+  }
+}
+
+// ==========================================
+// CART, FAVORITES, SUPPORTS
+// ==========================================
 export async function fetchServerCart(username: string): Promise<CartItem[]> {
   if (!username) return [];
   try {
@@ -284,11 +462,22 @@ export async function syncServerFavorites(username: string, favorites: Product[]
   }).catch(() => {});
 }
 
+export async function fetchSupports(): Promise<SupportTicket[]> {
+  try {
+    const res = await fetchWithTimeout('/api/supports');
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function submitSupportTicket(payload: {
   customer: string;
   phone: string;
   issue: string;
-}): Promise<void> {
+}): Promise<SupportTicket> {
   const res = await fetchWithTimeout('/api/supports', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -297,4 +486,110 @@ export async function submitSupportTicket(payload: {
   if (!res.ok) {
     throw new Error('Gửi yêu cầu hỗ trợ thất bại. Vui lòng thử lại.');
   }
+  return (await res.json()) as SupportTicket;
+}
+
+export async function replySupportTicket(id: string, admin_reply: string): Promise<SupportTicket> {
+  const res = await fetchWithTimeout('/api/supports', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, admin_reply }),
+  });
+  if (!res.ok) throw new Error('Không thể gửi phản hồi.');
+  return (await res.json()) as SupportTicket;
+}
+
+// ==========================================
+// ADMIN CRUD HELPERS
+// ==========================================
+export async function createProduct(payload: Partial<Product>): Promise<void> {
+  const res = await fetchWithTimeout('/api/products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Không thể thêm sản phẩm.');
+}
+
+export async function updateProduct(id: string, payload: Partial<Product>): Promise<void> {
+  const res = await fetchWithTimeout(`/api/products?id=${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Không thể cập nhật sản phẩm.');
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/products?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Không thể xóa sản phẩm.');
+}
+
+export async function createCategory(name: string): Promise<void> {
+  const res = await fetchWithTimeout('/api/categories', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error('Không thể thêm danh mục.');
+}
+
+export async function updateCategory(id: string, name: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/categories?id=${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error('Không thể sửa danh mục.');
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/categories?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Không thể xóa danh mục.');
+}
+
+export async function createProject(payload: Omit<ProjectItem, '_id'>): Promise<void> {
+  const res = await fetchWithTimeout('/api/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Không thể thêm dự án.');
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/projects?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Không thể xóa dự án.');
+}
+
+export async function createVoucher(payload: Partial<VoucherInfo>): Promise<void> {
+  const res = await fetchWithTimeout('/api/vouchers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { message?: string }).message || 'Không thể tạo mã giảm giá.');
+}
+
+export async function updateVoucher(id: string, payload: Partial<VoucherInfo>): Promise<void> {
+  const res = await fetchWithTimeout(`/api/vouchers?id=${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Không thể cập nhật mã giảm giá.');
+}
+
+export async function deleteVoucher(id: string): Promise<void> {
+  const res = await fetchWithTimeout(`/api/vouchers?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error('Không thể xóa mã giảm giá.');
 }

@@ -3,6 +3,30 @@ import type { Model } from 'mongoose';
 
 export const OAUTH_STATE_COOKIE = 'cios_google_state';
 export const OAUTH_PENDING_COOKIE = 'cios_google_pending';
+export const OAUTH_MOBILE_REDIRECT_COOKIE = 'cios_google_mobile_redirect';
+
+/** Allow only safe local/Expo deep-link redirect URIs for mobile OAuth callbacks. */
+export function isAllowedMobileRedirect(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 512) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const allowedSchemes = ['exp:', 'exps:', 'cios:', 'cios-camera:'];
+    if (allowedSchemes.includes(parsed.protocol)) {
+      return trimmed;
+    }
+    if (
+      (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) ||
+      (parsed.protocol === 'https:' && parsed.hostname === 'auth.expo.io')
+    ) {
+      return trimmed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export interface GoogleSessionPayload {
   userId: string;

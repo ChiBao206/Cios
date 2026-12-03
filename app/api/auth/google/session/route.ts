@@ -10,10 +10,14 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   const config = getGoogleOAuthConfig();
   const cookieStore = await cookies();
-  const pendingToken = cookieStore.get(OAUTH_PENDING_COOKIE)?.value;
+  const { searchParams } = new URL(req.url);
+  const authHeader = req.headers.get('authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+  const queryToken = searchParams.get('token')?.trim() || undefined;
+  const pendingToken = bearerToken || queryToken || cookieStore.get(OAUTH_PENDING_COOKIE)?.value;
 
   const clearResponse = (body: Record<string, unknown>, status: number) => {
     const res = NextResponse.json(body, {

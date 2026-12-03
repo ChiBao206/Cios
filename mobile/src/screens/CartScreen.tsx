@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -16,10 +18,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { LocationItem, StoreSettings, VoucherInfo } from '../types';
 import { useApp } from '../context/AppContext';
 import {
   createOrder,
+  fetchDistricts,
+  fetchProvinces,
   fetchSettings,
+  fetchVouchers,
+  fetchWards,
   formatCurrency,
   getProductImage,
   getProductKey,
@@ -30,17 +37,50 @@ import type { RootStackParamList } from '../navigation/types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
+const SOUTH_PROVINCE_CODES = [70, 72, 74, 75, 77, 80, 82, 83, 84, 86, 87, 89, 91, 92, 93, 94, 95, 96];
+
 export default function CartScreen() {
   const navigation = useNavigation<NavProp>();
-  const { user, cart, cartSubtotal, updateCartQty, removeFromCart, clearCart, isOffline } = useApp();
+  const {
+    user,
+    cart,
+    cartSubtotal,
+    updateCartQty,
+    removeFromCart,
+    clearCart,
+    savedVoucherCodes,
+    usedVoucherCodes,
+    markVoucherUsed,
+    refreshUnreadCount,
+    isOffline,
+  } = useApp();
 
   const [name, setName] = useState(user?.username || '');
   const [phone, setPhone] = useState(user?.phone || '');
-  const [address, setAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'Chuyển khoản'>('COD');
+  const [addressDetail, setAddressDetail] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'Chuyển khoản QR'>('COD');
+
+  // Province / District / Ward pickers
+  const [provinces, setProvinces] = useState<LocationItem[]>([]);
+  const [districts, setDistricts] = useState<LocationItem[]>([]);
+  const [wards, setWards] = useState<LocationItem[]>([]);
+  const [selectedProv, setSelectedProv] = useState<LocationItem | null>(null);
+  const [selectedDist, setSelectedDist] = useState<LocationItem | null>(null);
+  const [selectedWard, setSelectedWard] = useState<LocationItem | null>(null);
+  const [pickerType, setPickerType] = useState<'prov' | 'dist' | 'ward' | null>(null);
+
+  // Vouchers & Sale Day
   const [voucherCode, setVoucherCode] = useState('');
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [shippingFee, setShippingFee] = useState(30000);
+  const [appliedVoucher, setAppliedVoucher] = useState<VoucherInfo | null>(null);
+  const [savedVouchersList, setSavedVouchersList] = useState<VoucherInfo[]>([]);
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [settings, setSettings] = useState<StoreSettings>({
+    saleDays: '1, 11, 15',
+    saleDiscount: 5,
+    feeHCM: 30000,
+    feeSouth: 50000,
+    feeOther: 80000,
+  });
   const [applyingVoucher, setApplyingVoucher] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -52,31 +92,103 @@ export default function CartScreen() {
   }, [user]);
 
   useEffect(() => {
-    fetchSettings()
-      .then((s) => {
-        if (typeof s.feeHCM === 'number') setShippingFee(s.feeHCM);
-      })
-      .catch(() => {});
+    fetchProvinces().then(setProvinces).catch(() => {});
+    fetchSettings().then((s) => s && setSettings(s)).catch(() => {});
   }, []);
 
-  const totalMoney = Math.max(0, cartSubtotal - discountAmount + (cart.length > 0 ? shippingFee : 0));
+  useEffect(() => {
+    fetchVouchers()
+      .then((all) => {
+        const now = new Date();
+        const valid = all.filter(
+          (v) =>
+            savedVoucherCodes.includes(v.code.toUpperCase()) &&
+            !usedVoucherCodes.includes(v.code.toUpperCase()) &&
+            v.isActive !== false &&
+            Number(v.usedCount || 0) < Number(v.maxUsage || 9999) &&
+            (!v.expireDate || new Date(v.expireDate) >= now)
+        );
+        setSavedVouchersList(valid);
+      })
+      .catch(() => {});
+  }, [savedVoucherCodes, usedVoucherCodes]);
 
-  const handleApplyVoucher = async () => {
+  const isSaleDay = useMemo(() => {
+    const today = new Date().getDate();
+    const arr = (settings.saleDays || '')
+      .split(',')
+      .map((d) => parseInt(d.trim(), 10))
+      .filter((n) => !Number.isNaN(n));
+    return arr.includes(today) && Number(settings.saleDiscount || 0) > 0;
+  }, [settings]);
+
+  const saleDiscountAmount = isSaleDay ? (cartSubtotal * Number(settings.saleDiscount || 0)) / 100 : 0;
+  const voucherDiscountAmount = appliedVoucher
+    ? appliedVoucher.discountAmount
+      ? Number(appliedVoucher.discountAmount)
+      : (cartSubtotal * Number(appliedVoucher.discountPercent || 0)) / 100
+    : 0;
+  const totalDiscount = saleDiscountAmount + voucherDiscountAmount;
+
+  const shippingFee = useMemo(() => {
+    if (cart.length === 0) return 0;
+    if (!selectedProv) return Number(settings.feeHCM ?? 30000);
+    if (selectedProv.code === 79) return Number(settings.feeHCM ?? 30000);
+    if (SOUTH_PROVINCE_CODES.includes(selectedProv.code)) return Number(settings.feeSouth ?? 50000);
+    return Number(settings.feeOther ?? 80000);
+  }, [cart.length, selectedProv, settings]);
+
+  const totalMoney = Math.max(0, cartSubtotal - totalDiscount) + shippingFee;
+
+  useEffect(() => {
+    if (appliedVoucher && cartSubtotal < Number(appliedVoucher.minOrderValue || 0)) {
+      setAppliedVoucher(null);
+    }
+  }, [cartSubtotal, appliedVoucher]);
+
+  const handleSelectProv = (item: LocationItem) => {
+    setSelectedProv(item);
+    setSelectedDist(null);
+    setSelectedWard(null);
+    setDistricts([]);
+    setWards([]);
+    setPickerType(null);
+    fetchDistricts(item.code).then(setDistricts).catch(() => {});
+  };
+
+  const handleSelectDist = (item: LocationItem) => {
+    setSelectedDist(item);
+    setSelectedWard(null);
+    setWards([]);
+    setPickerType(null);
+    fetchWards(item.code).then(setWards).catch(() => {});
+  };
+
+  const handleApplyManualVoucher = async () => {
     if (isOffline) {
       Alert.alert('Không có mạng', 'Vui lòng kết nối mạng để kiểm tra mã giảm giá.');
       return;
     }
-    if (!voucherCode.trim()) return;
+    const upper = voucherCode.trim().toUpperCase();
+    if (!upper) return;
+    if (usedVoucherCodes.includes(upper)) {
+      Alert.alert('Đã sử dụng', 'Bạn đã dùng mã giảm giá này trước đó rồi.');
+      return;
+    }
     setApplyingVoucher(true);
     try {
-      const voucher = await validateVoucher(voucherCode);
-      const computedDiscount = voucher.discountAmount
-        ? Number(voucher.discountAmount)
-        : Math.round((cartSubtotal * Number(voucher.discountPercent || 5)) / 100);
-      setDiscountAmount(computedDiscount);
-      Alert.alert('Áp dụng thành công', `Bạn được giảm ${formatCurrency(computedDiscount)}.`);
+      const voucher = await validateVoucher(upper);
+      if (cartSubtotal < Number(voucher.minOrderValue || 0)) {
+        Alert.alert(
+          'Chưa đủ điều kiện',
+          `Đơn hàng tối thiểu ${formatCurrency(voucher.minOrderValue)} để dùng mã này.`
+        );
+        return;
+      }
+      setAppliedVoucher(voucher);
+      setVoucherCode('');
+      Alert.alert('Thành công', `Áp dụng mã ${voucher.code} (-${voucher.discountPercent || 0}%) thành công!`);
     } catch (err) {
-      setDiscountAmount(0);
       Alert.alert('Thông báo', err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ.');
     } finally {
       setApplyingVoucher(false);
@@ -95,10 +207,18 @@ export default function CartScreen() {
       ]);
       return;
     }
-    if (!name.trim() || !phone.trim() || !address.trim()) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng điền đầy đủ Họ tên, Số điện thoại và Địa chỉ nhận hàng.');
+    if (!name.trim() || !phone.trim() || !addressDetail.trim()) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng điền đầy đủ Họ tên, Số điện thoại và Địa chỉ.');
       return;
     }
+    if (provinces.length > 0 && (!selectedProv || !selectedDist || !selectedWard)) {
+      Alert.alert('Thiếu địa chỉ', 'Vui lòng chọn Tỉnh/Thành phố, Quận/Huyện và Phường/Xã.');
+      return;
+    }
+
+    const fullAddress = selectedProv
+      ? `${addressDetail.trim()}, ${selectedWard?.name || ''}, ${selectedDist?.name || ''}, ${selectedProv.name}`
+      : addressDetail.trim();
 
     setSubmitting(true);
     try {
@@ -107,10 +227,10 @@ export default function CartScreen() {
         email: user.email,
         customer_name: name.trim(),
         customer_phone: phone.trim(),
-        shipping_address: address.trim(),
+        shipping_address: `${fullAddress} (${paymentMethod})`,
         payment_method: paymentMethod,
         subtotal: cartSubtotal,
-        discount: discountAmount,
+        discount: totalDiscount,
         shipping_fee: shippingFee,
         total_money: totalMoney,
         status: 'Chờ xử lý',
@@ -123,10 +243,14 @@ export default function CartScreen() {
           image: getProductImage(item),
         })),
       });
+      if (appliedVoucher) {
+        markVoucherUsed(appliedVoucher.code);
+      }
       clearCart();
-      setDiscountAmount(0);
+      setAppliedVoucher(null);
       setVoucherCode('');
-      Alert.alert('Đặt hàng thành công', 'Đơn hàng của bạn đã được ghi nhận!', [
+      refreshUnreadCount();
+      Alert.alert('Đặt hàng thành công', 'Đơn hàng đã được ghi nhận và gửi xác nhận qua Email!', [
         { text: 'Xem đơn hàng', onPress: () => navigation.navigate('MainTabs', { screen: 'ProfileTab' }) },
       ]);
     } catch (err) {
@@ -135,6 +259,8 @@ export default function CartScreen() {
       setSubmitting(false);
     }
   };
+
+  const pickerData = pickerType === 'prov' ? provinces : pickerType === 'dist' ? districts : wards;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -157,10 +283,7 @@ export default function CartScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.scrollContent}>
             {cart.map((item) => {
               const key = getProductKey(item);
@@ -189,9 +312,16 @@ export default function CartScreen() {
               );
             })}
 
-            {/* Voucher */}
+            {/* Voucher Card */}
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Mã giảm giá</Text>
+              <View style={styles.rowBetween}>
+                <Text style={styles.cardTitle}>Mã giảm giá</Text>
+                {savedVouchersList.length > 0 && (
+                  <TouchableOpacity onPress={() => setShowVoucherModal(true)}>
+                    <Text style={styles.linkBlue}>Chọn mã đã lưu ({savedVouchersList.length})</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
               <View style={styles.voucherRow}>
                 <TextInput
                   value={voucherCode}
@@ -202,13 +332,23 @@ export default function CartScreen() {
                   style={styles.voucherInput}
                 />
                 <TouchableOpacity
-                  onPress={handleApplyVoucher}
+                  onPress={handleApplyManualVoucher}
                   disabled={applyingVoucher}
                   style={styles.voucherBtn}
                 >
                   <Text style={styles.voucherBtnText}>{applyingVoucher ? '...' : 'Áp dụng'}</Text>
                 </TouchableOpacity>
               </View>
+              {appliedVoucher && (
+                <View style={styles.appliedTag}>
+                  <Text style={styles.appliedText}>
+                    Đang dùng: {appliedVoucher.code} (-{appliedVoucher.discountPercent || 0}%)
+                  </Text>
+                  <TouchableOpacity onPress={() => setAppliedVoucher(null)}>
+                    <Text style={styles.removeVoucherText}>Gỡ</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
 
             {/* Shipping Info */}
@@ -229,25 +369,54 @@ export default function CartScreen() {
                 keyboardType="phone-pad"
                 style={styles.input}
               />
+
+              <TouchableOpacity onPress={() => setPickerType('prov')} style={styles.selectBox}>
+                <Text style={selectedProv ? styles.selectText : styles.selectPlaceholder}>
+                  {selectedProv ? selectedProv.name : 'Chọn Tỉnh / Thành phố *'}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color="#64748b" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                disabled={!selectedProv}
+                onPress={() => setPickerType('dist')}
+                style={[styles.selectBox, !selectedProv && { opacity: 0.5 }]}
+              >
+                <Text style={selectedDist ? styles.selectText : styles.selectPlaceholder}>
+                  {selectedDist ? selectedDist.name : 'Chọn Quận / Huyện *'}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color="#64748b" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                disabled={!selectedDist}
+                onPress={() => setPickerType('ward')}
+                style={[styles.selectBox, !selectedDist && { opacity: 0.5 }]}
+              >
+                <Text style={selectedWard ? styles.selectText : styles.selectPlaceholder}>
+                  {selectedWard ? selectedWard.name : 'Chọn Phường / Xã *'}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color="#64748b" />
+              </TouchableOpacity>
+
               <TextInput
-                value={address}
-                onChangeText={setAddress}
-                placeholder="Địa chỉ nhận hàng (Số nhà, đường, quận/huyện, tỉnh)"
+                value={addressDetail}
+                onChangeText={setAddressDetail}
+                placeholder="Số nhà, tên đường cụ thể..."
                 placeholderTextColor="#94a3b8"
-                multiline
-                style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+                style={styles.input}
               />
 
               <Text style={styles.subLabel}>Phương thức thanh toán</Text>
               <View style={styles.payRow}>
-                {(['COD', 'Chuyển khoản'] as const).map((method) => (
+                {(['COD', 'Chuyển khoản QR'] as const).map((method) => (
                   <TouchableOpacity
                     key={method}
                     onPress={() => setPaymentMethod(method)}
                     style={[styles.payChip, paymentMethod === method && styles.payChipActive]}
                   >
                     <Text style={[styles.payChipText, paymentMethod === method && styles.payChipTextActive]}>
-                      {method === 'COD' ? 'Thanh toán khi nhận (COD)' : 'Chuyển khoản'}
+                      {method === 'COD' ? 'Thanh toán khi nhận (COD)' : 'Chuyển khoản QR'}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -260,10 +429,16 @@ export default function CartScreen() {
                 <Text style={styles.sumLabel}>Tạm tính</Text>
                 <Text style={styles.sumVal}>{formatCurrency(cartSubtotal)}</Text>
               </View>
-              {discountAmount > 0 && (
+              {saleDiscountAmount > 0 && (
                 <View style={styles.sumRow}>
-                  <Text style={styles.sumLabel}>Giảm giá</Text>
-                  <Text style={[styles.sumVal, { color: '#059669' }]}>-{formatCurrency(discountAmount)}</Text>
+                  <Text style={styles.sumLabel}>Giảm giá ngày Sale ({settings.saleDiscount}%)</Text>
+                  <Text style={[styles.sumVal, { color: '#059669' }]}>-{formatCurrency(saleDiscountAmount)}</Text>
+                </View>
+              )}
+              {voucherDiscountAmount > 0 && (
+                <View style={styles.sumRow}>
+                  <Text style={styles.sumLabel}>Voucher ({appliedVoucher?.code})</Text>
+                  <Text style={[styles.sumVal, { color: '#059669' }]}>-{formatCurrency(voucherDiscountAmount)}</Text>
                 </View>
               )}
               <View style={styles.sumRow}>
@@ -290,6 +465,87 @@ export default function CartScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       )}
+
+      {/* Location Picker Modal */}
+      <Modal visible={Boolean(pickerType)} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.modalTitle}>
+                {pickerType === 'prov'
+                  ? 'Chọn Tỉnh / Thành phố'
+                  : pickerType === 'dist'
+                    ? 'Chọn Quận / Huyện'
+                    : 'Chọn Phường / Xã'}
+              </Text>
+              <TouchableOpacity onPress={() => setPickerType(null)}>
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            <FlatList
+              data={pickerData}
+              keyExtractor={(item) => String(item.code)}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (pickerType === 'prov') handleSelectProv(item);
+                    else if (pickerType === 'dist') handleSelectDist(item);
+                    else {
+                      setSelectedWard(item);
+                      setPickerType(null);
+                    }
+                  }}
+                  style={styles.pickerItem}
+                >
+                  <Text style={styles.pickerItemText}>{item.name}</Text>
+                </TouchableOpacity>
+              )}
+              ListEmptyComponent={<ActivityIndicator color="#0284c7" style={{ marginVertical: 20 }} />}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Saved Vouchers Modal */}
+      <Modal visible={showVoucherModal} animationType="fade" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.modalTitle}>Ví Voucher đã lưu</Text>
+              <TouchableOpacity onPress={() => setShowVoucherModal(false)}>
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            <FlatList
+              data={savedVouchersList}
+              keyExtractor={(item) => item.code}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (cartSubtotal < Number(item.minOrderValue || 0)) {
+                      Alert.alert(
+                        'Chưa đủ điều kiện',
+                        `Đơn tối thiểu ${formatCurrency(item.minOrderValue || 0)}.`
+                      );
+                      return;
+                    }
+                    setAppliedVoucher(item);
+                    setShowVoucherModal(false);
+                  }}
+                  style={styles.pickerItem}
+                >
+                  <Text style={{ fontWeight: '800', color: '#e11d48', fontSize: 15 }}>
+                    {item.code} — Giảm {item.discountPercent || 0}%
+                  </Text>
+                  <Text style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>
+                    Đơn tối thiểu {formatCurrency(item.minOrderValue || 0)}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -349,7 +605,9 @@ const styles = StyleSheet.create({
     borderColor: '#bae6fd',
     gap: 10,
   },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { fontSize: 15, fontWeight: '800', color: '#0c4a6e' },
+  linkBlue: { fontSize: 13, fontWeight: '700', color: '#0284c7' },
   voucherRow: { flexDirection: 'row', gap: 8 },
   voucherInput: {
     flex: 1,
@@ -361,13 +619,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#0f172a',
   },
-  voucherBtn: {
-    backgroundColor: '#0c4a6e',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
+  voucherBtn: { backgroundColor: '#0c4a6e', borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' },
   voucherBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
+  appliedTag: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: '#ecfdf5',
+    borderColor: '#a7f3d0',
+    borderWidth: 1,
+    padding: 9,
+    borderRadius: 8,
+  },
+  appliedText: { color: '#059669', fontWeight: '700', fontSize: 13 },
+  removeVoucherText: { color: '#ef4444', fontWeight: '800', fontSize: 13 },
   input: {
     borderWidth: 1,
     borderColor: '#bae6fd',
@@ -378,6 +642,19 @@ const styles = StyleSheet.create({
     color: '#0f172a',
     backgroundColor: '#f8fafc',
   },
+  selectBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: '#f8fafc',
+  },
+  selectText: { fontSize: 14, color: '#0f172a', fontWeight: '600' },
+  selectPlaceholder: { fontSize: 14, color: '#94a3b8' },
   subLabel: { fontSize: 13, fontWeight: '700', color: '#334155', marginTop: 4 },
   payRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   payChip: {
@@ -405,4 +682,20 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   checkoutText: { color: '#ffffff', fontWeight: '800', fontSize: 15 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 18,
+    maxHeight: '72%',
+    gap: 10,
+  },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#0c4a6e' },
+  pickerItem: { paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+  pickerItemText: { fontSize: 15, color: '#0f172a' },
 });

@@ -9,9 +9,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/context/AppContext';
 import HomeScreen from './src/screens/HomeScreen';
 import ProjectsScreen from './src/screens/ProjectsScreen';
+import ContactScreen from './src/screens/ContactScreen';
 import CartScreen from './src/screens/CartScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ProductDetailScreen from './src/screens/ProductDetailScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
+import AdminScreen from './src/screens/AdminScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 import type { RootStackParamList, RootTabParamList } from './src/navigation/types';
@@ -36,13 +39,14 @@ function MainTabs() {
           borderTopColor: '#e0f2fe',
         },
         tabBarLabelStyle: {
-          fontSize: 11.5,
+          fontSize: 11,
           fontWeight: '700',
         },
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'home-outline';
           if (route.name === 'HomeTab') iconName = focused ? 'home' : 'home-outline';
           else if (route.name === 'ProjectsTab') iconName = focused ? 'construct' : 'construct-outline';
+          else if (route.name === 'ContactTab') iconName = focused ? 'headset' : 'headset-outline';
           else if (route.name === 'CartTab') iconName = focused ? 'cart' : 'cart-outline';
           else if (route.name === 'ProfileTab') iconName = focused ? 'person' : 'person-outline';
           return <Ionicons name={iconName} size={size} color={color} />;
@@ -51,6 +55,7 @@ function MainTabs() {
     >
       <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: 'Trang chủ' }} />
       <Tab.Screen name="ProjectsTab" component={ProjectsScreen} options={{ title: 'Dự án' }} />
+      <Tab.Screen name="ContactTab" component={ContactScreen} options={{ title: 'Liên hệ' }} />
       <Tab.Screen
         name="CartTab"
         component={CartScreen}
@@ -134,6 +139,8 @@ export default function App() {
             <Stack.Navigator screenOptions={{ headerShown: false }}>
               <Stack.Screen name="MainTabs" component={MainTabs} />
               <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
+              <Stack.Screen name="Notifications" component={NotificationsScreen} />
+              <Stack.Screen name="Admin" component={AdminScreen} />
               <Stack.Screen name="Login" component={LoginScreen} />
               <Stack.Screen name="Register" component={RegisterScreen} />
             </Stack.Navigator>
@@ -160,10 +167,7 @@ const splashStyles = StyleSheet.create({
     paddingBottom: 42,
     paddingHorizontal: 24,
   },
-  topRow: {
-    width: '100%',
-    alignItems: 'flex-end',
-  },
+  topRow: { width: '100%', alignItems: 'flex-end' },
   skipBtn: {
     backgroundColor: 'rgba(255,255,255,0.16)',
     borderWidth: 1,
@@ -172,16 +176,8 @@ const splashStyles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
   },
-  skipText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  center: {
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: 340,
-  },
+  skipText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  center: { alignItems: 'center', width: '100%', maxWidth: 340 },
   logoWrap: {
     width: 132,
     height: 132,
@@ -195,25 +191,9 @@ const splashStyles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 8,
   },
-  logo: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 25,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: 1.2,
-    marginBottom: 4,
-  },
-  sub: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#bae6fd',
-    letterSpacing: 1.4,
-    marginBottom: 20,
-  },
+  logo: { width: '100%', height: '100%', borderRadius: 25 },
+  title: { fontSize: 28, fontWeight: '900', color: '#ffffff', letterSpacing: 1.2, marginBottom: 4 },
+  sub: { fontSize: 12.5, fontWeight: '700', color: '#bae6fd', letterSpacing: 1.4, marginBottom: 20 },
   badgeHighlight: {
     width: '100%',
     backgroundColor: '#fbbf24',
@@ -223,11 +203,7 @@ const splashStyles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  badgeHighlightText: {
-    color: '#0f172a',
-    fontSize: 13,
-    fontWeight: '800',
-  },
+  badgeHighlightText: { color: '#0f172a', fontSize: 13, fontWeight: '800' },
   badgeSub: {
     width: '100%',
     backgroundColor: 'rgba(255,255,255,0.14)',
@@ -238,14 +214,6 @@ const splashStyles = StyleSheet.create({
     paddingHorizontal: 14,
     alignItems: 'center',
   },
-  badgeSubText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  footer: {
-    color: '#e0f2fe',
-    fontSize: 12,
-    fontWeight: '600',
-  },
+  badgeSubText: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
+  footer: { color: '#e0f2fe', fontSize: 12, fontWeight: '600' },
 });

@@ -14,8 +14,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { ReviewItem } from '../types';
-import { fetchReviews, formatCurrency, getProductKey, resolveImageUrl, submitReview } from '../services/api';
+import type { Product, ReviewItem } from '../types';
+import {
+  fetchProducts,
+  fetchReviews,
+  formatCurrency,
+  getProductImage,
+  getProductKey,
+  resolveImageUrl,
+  submitReview,
+} from '../services/api';
 import { useApp } from '../context/AppContext';
 import OfflineNotice from '../components/OfflineNotice';
 import type { RootStackParamList } from '../navigation/types';
@@ -29,7 +37,9 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
 
   const [qty, setQty] = useState(1);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [activeTab, setActiveTab] = useState<'desc' | 'warranty' | 'reviews'>('desc');
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [related, setRelated] = useState<Product[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -49,19 +59,29 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
   const priceNum = Number(product.price || 0);
   const oldPriceNum = Number(product.old_price || 0);
 
-  const loadReviews = useCallback(async () => {
+  const loadExtras = useCallback(async () => {
     setLoadingReviews(true);
     try {
-      const list = await fetchReviews(String(product._id || product.id || productKey));
-      setReviews(list);
+      const [revList, allProdsRes] = await Promise.all([
+        fetchReviews(String(product._id || product.id || productKey)),
+        fetchProducts(),
+      ]);
+      setReviews(revList);
+      const others = (allProdsRes.data || [])
+        .filter((p) => getProductKey(p) !== productKey)
+        .filter((p) => !product.category_id || String(p.category_id) === String(product.category_id))
+        .slice(0, 6);
+      setRelated(others);
     } finally {
       setLoadingReviews(false);
     }
-  }, [product._id, product.id, productKey]);
+  }, [product._id, product.category_id, product.id, productKey]);
 
   useEffect(() => {
-    loadReviews();
-  }, [loadReviews]);
+    setQty(1);
+    setActiveSlide(0);
+    loadExtras();
+  }, [loadExtras]);
 
   const handleBuyNow = () => {
     addToCart(product, qty);
@@ -105,7 +125,6 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      {/* Top Bar */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
           <Ionicons name="arrow-back" size={22} color="#0c4a6e" />
@@ -168,14 +187,6 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
             </Text>
           </View>
 
-          <View style={styles.divider} />
-
-          <Text style={styles.sectionHeading}>Mô tả sản phẩm</Text>
-          <Text style={styles.description}>
-            {product.description || 'Sản phẩm chính hãng CIOs Camera, hỗ trợ tư vấn lắp đặt và bảo hành tận nơi.'}
-          </Text>
-
-          {/* Quantity selector */}
           {!outOfStock && (
             <View style={styles.qtyRow}>
               <Text style={styles.qtyLabel}>Số lượng</Text>
@@ -195,57 +206,114 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           )}
         </View>
 
-        {/* Reviews Section */}
+        {/* Tabs: Mô tả | Bảo hành | Đánh giá */}
         <View style={styles.infoCard}>
-          <Text style={styles.sectionHeading}>Đánh giá khách hàng ({reviews.length})</Text>
-
-          {/* Review Form */}
-          <View style={styles.reviewForm}>
-            <View style={styles.starsRow}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <TouchableOpacity key={star} onPress={() => setRating(star)}>
-                  <Ionicons name={star <= rating ? 'star' : 'star-outline'} size={24} color="#f59e0b" />
+          <View style={styles.tabsRow}>
+            {[
+              { key: 'desc' as const, label: 'Mô tả' },
+              { key: 'warranty' as const, label: 'Chính sách' },
+              { key: 'reviews' as const, label: `Đánh giá (${reviews.length})` },
+            ].map((t) => {
+              const active = activeTab === t.key;
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  onPress={() => setActiveTab(t.key)}
+                  style={[styles.tabBtn, active && styles.tabBtnActive]}
+                >
+                  <Text style={[styles.tabBtnText, active && styles.tabBtnTextActive]}>{t.label}</Text>
                 </TouchableOpacity>
-              ))}
-            </View>
-            <TextInput
-              value={comment}
-              onChangeText={setComment}
-              placeholder="Viết cảm nhận của bạn về sản phẩm..."
-              placeholderTextColor="#94a3b8"
-              multiline
-              style={styles.reviewInput}
-            />
-            <TouchableOpacity
-              onPress={handleSubmitReview}
-              disabled={submittingReview}
-              style={styles.reviewBtn}
-            >
-              <Text style={styles.reviewBtnText}>
-                {submittingReview ? 'Đang gửi...' : 'Gửi đánh giá'}
-              </Text>
-            </TouchableOpacity>
+              );
+            })}
           </View>
 
-          {loadingReviews ? (
-            <ActivityIndicator color="#0284c7" style={{ marginVertical: 14 }} />
-          ) : reviews.length === 0 ? (
-            <Text style={styles.emptyReview}>Chưa có đánh giá nào cho sản phẩm này.</Text>
-          ) : (
-            reviews.map((rev, idx) => (
-              <View key={rev._id || idx} style={styles.reviewItem}>
-                <View style={styles.reviewTop}>
-                  <Text style={styles.reviewAuthor}>{rev.username || rev.customer_name || 'Khách hàng'}</Text>
-                  <View style={styles.reviewStars}>
-                    <Ionicons name="star" size={14} color="#f59e0b" />
-                    <Text style={styles.reviewScore}>{rev.rating}/5</Text>
-                  </View>
+          {activeTab === 'desc' && (
+            <Text style={styles.description}>
+              {product.description || 'Sản phẩm chính hãng CIOs Camera, hình ảnh sắc nét, lắp đặt nhanh chóng.'}
+            </Text>
+          )}
+
+          {activeTab === 'warranty' && (
+            <View style={styles.policyList}>
+              <Text style={styles.policyItem}>• Chính hãng 100%, bảo hành 24 tháng 1 đổi 1.</Text>
+              <Text style={styles.policyItem}>• Đổi mới miễn phí trong 30 ngày nếu lỗi nhà sản xuất.</Text>
+              <Text style={styles.policyItem}>• Hỗ trợ kỹ thuật từ xa 24/7 trọn đời sản phẩm.</Text>
+              <Text style={styles.policyItem}>• Giao nhanh 2 giờ nội thành TP.HCM.</Text>
+            </View>
+          )}
+
+          {activeTab === 'reviews' && (
+            <View>
+              <View style={styles.reviewForm}>
+                <View style={styles.starsRow}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <TouchableOpacity key={star} onPress={() => setRating(star)}>
+                      <Ionicons name={star <= rating ? 'star' : 'star-outline'} size={24} color="#f59e0b" />
+                    </TouchableOpacity>
+                  ))}
                 </View>
-                <Text style={styles.reviewBody}>{rev.comment}</Text>
+                <TextInput
+                  value={comment}
+                  onChangeText={setComment}
+                  placeholder="Viết cảm nhận của bạn về sản phẩm..."
+                  placeholderTextColor="#94a3b8"
+                  multiline
+                  style={styles.reviewInput}
+                />
+                <TouchableOpacity
+                  onPress={handleSubmitReview}
+                  disabled={submittingReview}
+                  style={styles.reviewBtn}
+                >
+                  <Text style={styles.reviewBtnText}>
+                    {submittingReview ? 'Đang gửi...' : 'Gửi đánh giá'}
+                  </Text>
+                </TouchableOpacity>
               </View>
-            ))
+
+              {loadingReviews ? (
+                <ActivityIndicator color="#0284c7" style={{ marginVertical: 14 }} />
+              ) : reviews.length === 0 ? (
+                <Text style={styles.emptyReview}>Chưa có đánh giá nào cho sản phẩm này.</Text>
+              ) : (
+                reviews.map((rev, idx) => (
+                  <View key={rev._id || idx} style={styles.reviewItem}>
+                    <View style={styles.reviewTop}>
+                      <Text style={styles.reviewAuthor}>{rev.username || rev.customer_name || 'Khách hàng'}</Text>
+                      <View style={styles.reviewStars}>
+                        <Ionicons name="star" size={14} color="#f59e0b" />
+                        <Text style={styles.reviewScore}>{rev.rating}/5</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.reviewBody}>{rev.comment}</Text>
+                  </View>
+                ))
+              )}
+            </View>
           )}
         </View>
+
+        {/* Related Products */}
+        {related.length > 0 && (
+          <View style={styles.relatedSection}>
+            <Text style={styles.relatedTitle}>Sản phẩm liên quan</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {related.map((item) => (
+                <TouchableOpacity
+                  key={getProductKey(item)}
+                  onPress={() => navigation.push('ProductDetail', { product: item })}
+                  style={styles.relatedCard}
+                >
+                  <Image source={{ uri: getProductImage(item) }} style={styles.relatedImg} resizeMode="contain" />
+                  <Text style={styles.relatedName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.relatedPrice}>{formatCurrency(item.price)}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
       </ScrollView>
 
       {/* Bottom Action Bar */}
@@ -290,7 +358,7 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#0c4a6e' },
   scrollContent: { paddingBottom: 24 },
   galleryWrapper: { backgroundColor: '#ffffff', paddingBottom: 12 },
-  slide: { height: 260, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  slide: { height: 250, alignItems: 'center', justifyContent: 'center', padding: 16 },
   slideImage: { width: '100%', height: '100%' },
   dotsRow: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#cbd5e1' },
@@ -321,14 +389,11 @@ const styles = StyleSheet.create({
   oldPrice: { fontSize: 14, color: '#94a3b8', textDecorationLine: 'line-through' },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   metaText: { fontSize: 13, color: '#475569' },
-  divider: { height: 1, backgroundColor: '#e2e8f0', marginVertical: 14 },
-  sectionHeading: { fontSize: 15, fontWeight: '800', color: '#0c4a6e', marginBottom: 8 },
-  description: { fontSize: 14, color: '#334155', lineHeight: 22 },
   qtyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 16,
+    marginTop: 14,
     paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: '#f1f5f9',
@@ -344,6 +409,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   qtyValue: { fontSize: 16, fontWeight: '800', color: '#0f172a', minWidth: 24, textAlign: 'center' },
+  tabsRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+  },
+  tabBtnActive: { backgroundColor: '#0284c7' },
+  tabBtnText: { fontSize: 12.5, fontWeight: '700', color: '#475569' },
+  tabBtnTextActive: { color: '#ffffff' },
+  description: { fontSize: 14, color: '#334155', lineHeight: 22 },
+  policyList: { gap: 8 },
+  policyItem: { fontSize: 13.5, color: '#334155', lineHeight: 20 },
   reviewForm: { marginBottom: 14, gap: 10 },
   starsRow: { flexDirection: 'row', gap: 8 },
   reviewInput: {
@@ -364,17 +443,26 @@ const styles = StyleSheet.create({
   },
   reviewBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
   emptyReview: { color: '#64748b', fontSize: 13, fontStyle: 'italic' },
-  reviewItem: {
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
-    paddingTop: 10,
-    marginTop: 10,
-  },
+  reviewItem: { borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 10, marginTop: 10 },
   reviewTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   reviewAuthor: { fontWeight: '700', fontSize: 13.5, color: '#0f172a' },
   reviewStars: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   reviewScore: { fontSize: 12.5, fontWeight: '700', color: '#b45309' },
   reviewBody: { fontSize: 13.5, color: '#334155', lineHeight: 20 },
+  relatedSection: { marginTop: 16, paddingHorizontal: 14 },
+  relatedTitle: { fontSize: 16, fontWeight: '800', color: '#0c4a6e', marginBottom: 10 },
+  relatedCard: {
+    width: 145,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    gap: 5,
+  },
+  relatedImg: { width: '100%', height: 90, backgroundColor: '#f8fafc', borderRadius: 8 },
+  relatedName: { fontSize: 12.5, fontWeight: '700', color: '#0f172a', minHeight: 34 },
+  relatedPrice: { fontSize: 13.5, fontWeight: '800', color: '#e11d48' },
   bottomBar: {
     flexDirection: 'row',
     gap: 10,

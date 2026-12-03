@@ -37,6 +37,7 @@ export interface User {
   role?: string;
   avatar?: string;
   image?: string;
+  authProvider?: string;
 }
 
 export interface OrderItem {
@@ -52,6 +53,7 @@ export interface OrderItem {
 export interface Order {
   _id?: string;
   id?: string;
+  user_id?: string;
   customer_name: string;
   customer_phone: string;
   shipping_address: string;
@@ -63,6 +65,7 @@ export interface Order {
   status?: string;
   items?: OrderItem[];
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ProjectItem {
@@ -75,7 +78,8 @@ export interface ProjectItem {
 
 export interface ReviewItem {
   _id?: string;
-  product_id: string;
+  product_id?: string;
+  productId?: string;
   username?: string;
   customer_name?: string;
   rating: number;
@@ -88,6 +92,11 @@ export interface VoucherInfo {
   code: string;
   discountPercent?: number;
   discountAmount?: number;
+  minOrderValue?: number;
+  maxUsage?: number;
+  usedCount?: number;
+  expireDate?: string;
+  isActive?: boolean;
 }
 
 export interface StoreSettings {
@@ -96,4 +105,20 @@ export interface StoreSettings {
   feeHCM?: number;
   feeSouth?: number;
   feeOther?: number;
+}
+
+export interface SupportTicket {
+  _id?: string;
+  customer: string;
+  phone: string;
+  issue: string;
+  status?: string;
+  admin_reply?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface LocationItem {
+  code: number;
+  name: string;
 }
