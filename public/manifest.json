@@ -4,7 +4,7 @@
   "description": "Cung cấp giải pháp an ninh, camera quan sát AI 4.0, thiết bị mạng router switch toàn diện",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
+  "background_color": "#0369a1",
   "theme_color": "#0369a1",
   "orientation": "portrait-primary",
   "icons": [

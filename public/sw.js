@@ -1,5 +1,5 @@
-const CACHE_NAME = 'cios-cache-v3';
-const API_CACHE_NAME = 'cios-api-v3';
+const CACHE_NAME = 'cios-cache-v4';
+const API_CACHE_NAME = 'cios-api-v4';
 
 const PRECACHE_URLS = [
   '/',

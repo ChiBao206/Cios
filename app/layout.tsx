@@ -6,6 +6,7 @@ import { CartProvider } from "./context/CartContext";
 import PWARegister from "./components/PWARegister";
 import SourceProtection from "./components/SourceProtection";
 import OfflineBanner from "./components/OfflineBanner";
+import SplashScreen from "./components/SplashScreen";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "vietnamese"],
@@ -38,10 +39,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
+    <html lang="vi" suppressHydrationWarning>
       <head>
+        {/* Ẩn ngay splash nếu đã xem trong phiên hiện tại hoặc đang callback đăng nhập */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem('cios_splash_shown')||window.location.search.indexOf('google')!==-1){document.documentElement.classList.add('cios-splash-skip');}}catch(e){}`,
+          }}
+        />
         {/* PWA: Apple Touch Icon */}
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+        <link rel="apple-touch-startup-image" href="/icons/icon-512x512.png" />
         {/* PWA: Splash screen cho iPhone */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -50,6 +58,7 @@ export default function RootLayout({
       <body className={plusJakartaSans.className}>
         {/* Bọc toàn bộ trang web bằng CartProvider */}
         <CartProvider>
+          <SplashScreen />
           <PWARegister />
           <SourceProtection />
           <OfflineBanner />
