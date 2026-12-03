@@ -1,0 +1,67 @@
+name: Publish Android APK Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+      apk_url:
+        description: 'EAS Build APK artifact URL'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve APK URL and Tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_URL: ${{ github.event.inputs.apk_url }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG_NAME="$INPUT_TAG"
+            APK_URL="$INPUT_URL"
+          else
+            TAG_NAME="${GITHUB_REF_NAME}"
+            APK_URL="$(git for-each-ref "refs/tags/${TAG_NAME}" --format='%(contents:lines=1)' | tr -d '\r' | xargs)"
+          fi
+
+          if [[ ! "$APK_URL" =~ ^https://expo\.dev/artifacts/eas/[A-Za-z0-9_.-]+\.apk$ ]]; then
+            echo "Invalid or missing EAS APK artifact URL: '$APK_URL'"
+            exit 1
+          fi
+
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK artifact
+        run: |
+          curl -fL "${{ steps.meta.outputs.apk_url }}" -o CIOs-Camera.apk
+          ls -lh CIOs-Camera.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" CIOs-Camera.apk --clobber
+          else
+            gh release create "$TAG_NAME" CIOs-Camera.apk \
+              --title "CIOs Camera $TAG_NAME (Android APK)" \
+              --notes "Bản cài đặt Android APK chính thức cho CIOs Camera. Kết nối trực tiếp tới https://cios-vert.vercel.app (MongoDB Cloud)."
+          fi
