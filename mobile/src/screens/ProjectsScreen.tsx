@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,10 +13,13 @@ import {
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { ProjectItem } from '../types';
 import {
+  API_BASE_URL,
   fetchProjects,
   readCatalogCacheSnapshot,
   resolveImageUrl,
@@ -24,6 +27,70 @@ import {
 } from '../services/api';
 import { useApp } from '../context/AppContext';
 import OfflineNotice from '../components/OfflineNotice';
+
+const INTRO_VIDEO_URL = `${API_BASE_URL}/uploads/video-cong-ty.mp4`;
+
+const CompanyIntroVideo = memo(function CompanyIntroVideo({ isOffline }: { isOffline: boolean }) {
+  const isFocused = useIsFocused();
+  const [muted, setMuted] = useState(true);
+
+  const player = useVideoPlayer(INTRO_VIDEO_URL, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+
+  useEffect(() => {
+    if (!isFocused || isOffline) {
+      player.pause();
+    } else {
+      player.play();
+    }
+  }, [isFocused, isOffline, player]);
+
+  const toggleMute = () => {
+    const next = !muted;
+    player.muted = next;
+    setMuted(next);
+  };
+
+  return (
+    <View style={styles.videoCard}>
+      <View style={styles.videoHeadRow}>
+        <View style={styles.videoTitleWrap}>
+          <Ionicons name="play-circle" size={20} color="#0284c7" />
+          <Text style={styles.videoTitle}>VIDEO GIỚI THIỆU CÔNG TY</Text>
+        </View>
+        {!isOffline && (
+          <TouchableOpacity onPress={toggleMute} style={styles.muteBtn}>
+            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={15} color="#0369a1" />
+            <Text style={styles.muteBtnText}>{muted ? 'Bật tiếng' : 'Tắt tiếng'}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {isOffline ? (
+        <View style={styles.videoOfflineBox}>
+          <Ionicons name="cloud-offline-outline" size={28} color="#64748b" />
+          <Text style={styles.videoOfflineText}>
+            Vui lòng bật kết nối mạng để xem video giới thiệu công ty.
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.videoBox}>
+          <VideoView
+            player={player}
+            style={styles.videoPlayer}
+            contentFit="contain"
+            nativeControls
+            playsInline
+            fullscreenOptions={{ enable: true }}
+          />
+        </View>
+      )}
+    </View>
+  );
+});
 
 export default function ProjectsScreen() {
   const { user, isOffline } = useApp();
@@ -107,6 +174,7 @@ export default function ProjectsScreen() {
           data={projects}
           keyExtractor={(item, idx) => item._id || `${item.title}-${idx}`}
           contentContainerStyle={styles.listContent}
+          ListHeaderComponent={<CompanyIntroVideo isOffline={isOffline} />}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => loadProjects(true)} colors={['#0284c7']} />
           }
@@ -213,6 +281,70 @@ const styles = StyleSheet.create({
   contactBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 12.5 },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
   listContent: { padding: 14, gap: 14 },
+  videoCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    gap: 10,
+  },
+  videoHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  videoTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flex: 1,
+  },
+  videoTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#0c4a6e',
+  },
+  muteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#e0f2fe',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  muteBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0369a1',
+  },
+  videoBox: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+  },
+  videoPlayer: {
+    width: '100%',
+    height: '100%',
+  },
+  videoOfflineBox: {
+    height: 150,
+    borderRadius: 12,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  videoOfflineText: {
+    fontSize: 12.5,
+    color: '#64748b',
+    textAlign: 'center',
+  },
   card: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
