@@ -29,6 +29,7 @@ jobs:
       - name: Resolve APK URL and Tag
         id: meta
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
           INPUT_URL: ${{ github.event.inputs.apk_url }}
         run: |
@@ -37,7 +38,8 @@ jobs:
             APK_URL="$INPUT_URL"
           else
             TAG_NAME="${GITHUB_REF_NAME}"
-            APK_URL="$(git for-each-ref "refs/tags/${TAG_NAME}" --format='%(contents:lines=1)' | tr -d '\r' | xargs)"
+            TAG_SHA="$(gh api "/repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG_NAME}" --jq '.object.sha')"
+            APK_URL="$(gh api "/repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.message' | head -n1 | tr -d '\r' | xargs)"
           fi
 
           if [[ ! "$APK_URL" =~ ^https://expo\.dev/artifacts/eas/[A-Za-z0-9_.-]+\.apk$ ]]; then

@@ -8,6 +8,7 @@ import NotifBadge from "@/app/components/NotifBadge";
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 import FloatingActions from "@/app/components/FloatingActions";
+import AndroidApkLink from "@/app/components/AndroidApkLink";
 import db from "../db.json";
 
 export default function Home() {
@@ -628,6 +629,7 @@ export default function Home() {
               >
                 <i className="fas fa-shopping-bag"></i> Khám Phá Sản Phẩm
               </button>
+              <AndroidApkLink variant="hero" />
             </div>
           </div>
 

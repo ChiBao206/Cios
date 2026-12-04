@@ -1,4 +1,5 @@
 import React from 'react';
+import AndroidApkLink from './AndroidApkLink';
 
 export default function Footer() {
   return (
@@ -29,6 +30,7 @@ export default function Footer() {
             <li><a href="#"><i className="fas fa-chevron-right" style={{ fontSize: '10px' }}></i> Chính sách đổi trả 1-1</a></li>
             <li><a href="#"><i className="fas fa-chevron-right" style={{ fontSize: '10px' }}></i> Hướng dẫn đặt hàng online</a></li>
             <li><a href="#"><i className="fas fa-chevron-right" style={{ fontSize: '10px' }}></i> Hướng dẫn thanh toán & trả góp</a></li>
+            <AndroidApkLink variant="footer" />
           </ul>
         </div>
 
