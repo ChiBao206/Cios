@@ -30,26 +30,54 @@ import {
 } from '../services/api';
 import OfflineNotice from '../components/OfflineNotice';
 import { useAppUpdate } from '../components/UpdateChecker';
+import { getLabels } from '../i18n/translations';
 import type { RootStackParamList } from '../navigation/types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function ProfileScreen() {
   const navigation = useNavigation<NavProp>();
-  const { user, favorites, signOut, updateUserLocal, addToCart, toggleFavorite, isOffline } = useApp();
-  const { appVersion, checking, checkForUpdatesNow } = useAppUpdate();
+  const { user, favorites, signOut, updateUserLocal, addToCart, toggleFavorite, isOffline, prefs } =
+    useApp();
+  const { appVersion, availableUpdate } = useAppUpdate();
+  const labels = getLabels(prefs.language);
+
+  const renderSettingsButton = () => (
+    <TouchableOpacity
+      onPress={() => navigation.navigate('Settings')}
+      style={styles.settingsHeaderBtn}
+      accessibilityLabel={labels.common.settings}
+    >
+      <Ionicons name="settings-outline" size={20} color="#0c4a6e" />
+      <Text style={styles.settingsHeaderText}>{labels.common.settings}</Text>
+      {Boolean(availableUpdate) && <View style={styles.settingsHeaderDot} />}
+    </TouchableOpacity>
+  );
 
   const renderVersionCard = () => (
-    <View style={styles.versionCard}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.versionTitle}>CIOs Camera • Phiên bản v{appVersion}</Text>
-        <Text style={styles.versionSub}>Tự động kiểm tra cập nhật OTA & APK</Text>
+    <TouchableOpacity
+      onPress={() => navigation.navigate('Settings')}
+      activeOpacity={0.85}
+      style={styles.versionCard}
+    >
+      <View style={styles.settingsLeadIcon}>
+        <Ionicons name="settings" size={20} color="#0284c7" />
       </View>
-      <TouchableOpacity onPress={checkForUpdatesNow} disabled={checking} style={styles.versionBtn}>
-        <Ionicons name="refresh" size={14} color="#0284c7" />
-        <Text style={styles.versionBtnText}>{checking ? 'Đang kiểm tra...' : 'Kiểm tra'}</Text>
-      </TouchableOpacity>
-    </View>
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <Text style={styles.versionTitle}>{labels.profile.settingsCardTitle}</Text>
+          {Boolean(availableUpdate) && (
+            <View style={styles.newPill}>
+              <Text style={styles.newPillText}>{labels.profile.updateAvailableBadge}</Text>
+            </View>
+          )}
+        </View>
+        <Text style={styles.versionSub}>
+          {labels.profile.settingsCardSub} • v{appVersion}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+    </TouchableOpacity>
   );
 
   const [activeTab, setActiveTab] = useState<'orders' | 'favorites' | 'support' | 'info'>('orders');
@@ -237,12 +265,13 @@ export default function ProfileScreen() {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Tài khoản</Text>
+          <Text style={styles.headerTitle}>{labels.profile.title}</Text>
+          {renderSettingsButton()}
         </View>
         <OfflineNotice />
         <View style={styles.guestBox}>
           <Ionicons name="person-circle-outline" size={76} color="#0284c7" />
-          <Text style={styles.guestTitle}>Chào mừng đến với CIOs Camera</Text>
+          <Text style={styles.guestTitle}>{labels.profile.guestTitle}</Text>
           <Text style={styles.guestSub}>
             Đăng nhập bằng tài khoản hoặc Google để theo dõi đơn hàng, đồng bộ giỏ hàng và nhận hỗ trợ trực tiếp.
           </Text>
@@ -263,19 +292,22 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Tài khoản</Text>
-        <TouchableOpacity
-          onPress={() =>
-            Alert.alert('Đăng xuất', 'Bạn muốn đăng xuất khỏi tài khoản này?', [
-              { text: 'Hủy', style: 'cancel' },
-              { text: 'Đăng xuất', style: 'destructive', onPress: () => signOut() },
-            ])
-          }
-          style={styles.logoutBtn}
-        >
-          <Ionicons name="log-out-outline" size={18} color="#ef4444" />
-          <Text style={styles.logoutText}>Đăng xuất</Text>
-        </TouchableOpacity>
+        <Text style={styles.headerTitle}>{labels.profile.title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {renderSettingsButton()}
+          <TouchableOpacity
+            onPress={() =>
+              Alert.alert('Đăng xuất', 'Bạn muốn đăng xuất khỏi tài khoản này?', [
+                { text: 'Hủy', style: 'cancel' },
+                { text: 'Đăng xuất', style: 'destructive', onPress: () => signOut() },
+              ])
+            }
+            style={styles.logoutBtn}
+          >
+            <Ionicons name="log-out-outline" size={18} color="#ef4444" />
+            <Text style={styles.logoutText}>Đăng xuất</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <OfflineNotice />
@@ -753,16 +785,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#bae6fd',
   },
-  versionTitle: { fontSize: 13.5, fontWeight: '800', color: '#0c4a6e' },
-  versionSub: { fontSize: 11.5, color: '#64748b', marginTop: 2 },
-  versionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+  settingsLeadIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: '#e0f2fe',
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newPill: {
+    backgroundColor: '#fef2f2',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 999,
   },
-  versionBtnText: { color: '#0284c7', fontSize: 12, fontWeight: '700' },
+  newPillText: { color: '#dc2626', fontSize: 10.5, fontWeight: '800' },
+  settingsHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#f0f9ff',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    position: 'relative',
+  },
+  settingsHeaderText: { fontSize: 12, fontWeight: '700', color: '#0c4a6e' },
+  settingsHeaderDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#ef4444',
+    position: 'absolute',
+    top: -1,
+    right: -1,
+  },
+  versionTitle: { fontSize: 13.5, fontWeight: '800', color: '#0c4a6e' },
+  versionSub: { fontSize: 11.5, color: '#64748b', marginTop: 2 },
 });

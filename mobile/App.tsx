@@ -16,16 +16,19 @@ import CartScreen from './src/screens/CartScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ProductDetailScreen from './src/screens/ProductDetailScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
+import { getLabels } from './src/i18n/translations';
 import type { RootStackParamList, RootTabParamList } from './src/navigation/types';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function MainTabs() {
-  const { totalCartItems } = useApp();
+  const { totalCartItems, prefs } = useApp();
+  const labels = getLabels(prefs.language);
 
   return (
     <Tab.Navigator
@@ -55,18 +58,18 @@ function MainTabs() {
         },
       })}
     >
-      <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: 'Trang chủ' }} />
-      <Tab.Screen name="ProjectsTab" component={ProjectsScreen} options={{ title: 'Dự án' }} />
-      <Tab.Screen name="ContactTab" component={ContactScreen} options={{ title: 'Liên hệ' }} />
+      <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: labels.tabs.home }} />
+      <Tab.Screen name="ProjectsTab" component={ProjectsScreen} options={{ title: labels.tabs.projects }} />
+      <Tab.Screen name="ContactTab" component={ContactScreen} options={{ title: labels.tabs.contact }} />
       <Tab.Screen
         name="CartTab"
         component={CartScreen}
         options={{
-          title: 'Giỏ hàng',
+          title: labels.tabs.cart,
           tabBarBadge: totalCartItems > 0 ? (totalCartItems > 99 ? '99+' : totalCartItems) : undefined,
         }}
       />
-      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: 'Tài khoản' }} />
+      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: labels.tabs.profile }} />
     </Tab.Navigator>
   );
 }
@@ -147,6 +150,7 @@ export default function App() {
                 <Stack.Screen name="MainTabs" component={MainTabs} />
                 <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
                 <Stack.Screen name="Notifications" component={NotificationsScreen} />
+                <Stack.Screen name="Settings" component={SettingsScreen} />
                 <Stack.Screen name="Admin" component={AdminScreen} />
                 <Stack.Screen name="Login" component={LoginScreen} />
                 <Stack.Screen name="Register" component={RegisterScreen} />

@@ -174,6 +174,10 @@ export async function preloadCatalogData(): Promise<void> {
   ]).catch(() => {});
 }
 
+export async function clearCatalogCaches(): Promise<void> {
+  await AsyncStorage.multiRemove(Object.values(CACHE_KEYS)).catch(() => {});
+}
+
 export async function saveSettings(payload: StoreSettings): Promise<StoreSettings> {
   const res = await fetchWithTimeout('/api/settings', {
     method: 'POST',

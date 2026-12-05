@@ -17,9 +17,15 @@ export interface AppVersionInfo {
   fallback?: boolean;
 }
 
+export interface OtaUpdateInfo {
+  id: string;
+  createdAt?: string;
+  message?: string;
+}
+
 export type AvailableUpdate =
   | { kind: 'apk'; info: AppVersionInfo }
-  | { kind: 'ota' }
+  | { kind: 'ota'; otaInfo: OtaUpdateInfo }
   | { kind: 'none'; reason?: 'dev' | 'web' | 'expo-go' | 'up-to-date' | 'error' };
 
 export function isRunningInExpoGo(): boolean {
@@ -105,7 +111,19 @@ export async function checkAllUpdates(): Promise<AvailableUpdate> {
     if (Updates.isEnabled) {
       const ota = await Updates.checkForUpdateAsync();
       if (ota.isAvailable) {
-        return { kind: 'ota' };
+        const manifest = ota.manifest as
+          | { id?: string; createdAt?: string; metadata?: Record<string, unknown> }
+          | undefined;
+        const msg =
+          typeof manifest?.metadata?.message === 'string' ? manifest.metadata.message : undefined;
+        return {
+          kind: 'ota',
+          otaInfo: {
+            id: manifest?.id || 'ota-latest',
+            createdAt: manifest?.createdAt,
+            message: msg,
+          },
+        };
       }
     }
 

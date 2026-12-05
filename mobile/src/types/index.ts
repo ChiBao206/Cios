@@ -122,3 +122,14 @@ export interface LocationItem {
   code: number;
   name: string;
 }
+
+export type AppLanguage = 'vi' | 'en';
+
+export interface AppPreferences {
+  language: AppLanguage;
+  notifyOrders: boolean;
+  notifyPromotions: boolean;
+  notifySupportReplies: boolean;
+  saveSearchHistory: boolean;
+  syncCloudData: boolean;
+}

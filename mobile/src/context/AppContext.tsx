@@ -1,8 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import type { CartItem, Product, User } from '../types';
+import { Image } from 'expo-image';
+import type { AppPreferences, CartItem, Product, User } from '../types';
 import {
+  clearCatalogCaches,
   fetchAllOrders,
   fetchServerCart,
   fetchServerFavorites,
@@ -14,6 +17,15 @@ import {
 
 const USER_STORAGE_KEY = 'cios_current_user';
 const LAST_READ_NOTIFS_KEY = 'cios_last_read_notifs';
+const PREFS_STORAGE_KEY = 'cios_app_preferences';
+const DEFAULT_PREFS: AppPreferences = {
+  language: 'vi',
+  notifyOrders: true,
+  notifyPromotions: true,
+  notifySupportReplies: true,
+  saveSearchHistory: true,
+  syncCloudData: true,
+};
 const cartStorageKey = (username?: string) => (username ? `cios_cart_${username}` : 'cios_cart_guest');
 const favStorageKey = (username?: string) => (username ? `cios_favs_${username}` : 'cios_favs_guest');
 const savedVoucherKey = (username?: string) =>
@@ -30,8 +42,11 @@ interface AppContextValue {
   unreadNotifCount: number;
   isOffline: boolean;
   isHydrated: boolean;
+  prefs: AppPreferences;
   totalCartItems: number;
   cartSubtotal: number;
+  updatePrefs: (patch: Partial<AppPreferences>) => Promise<void>;
+  clearDeviceCache: () => Promise<void>;
   addToCart: (product: Product, qty?: number) => void;
   updateCartQty: (productKey: string, delta: number) => void;
   removeFromCart: (productKey: string) => void;
@@ -58,6 +73,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [isOffline, setIsOffline] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [prefs, setPrefs] = useState<AppPreferences>(DEFAULT_PREFS);
 
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {
@@ -67,50 +83,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, []);
 
-  const computeUnreadForUser = useCallback(async (activeUser: User | null) => {
-    if (!activeUser) {
-      setUnreadNotifCount(0);
-      return;
-    }
-    try {
-      const [orders, supports, lastReadRaw] = await Promise.all([
-        fetchAllOrders(),
-        fetchSupports(),
-        AsyncStorage.getItem(LAST_READ_NOTIFS_KEY).catch(() => '0'),
-      ]);
-      const lastRead = Number(lastReadRaw || 0);
-      const timestamps: number[] = [];
-
-      if (activeUser.phone) {
-        orders
-          .filter((o) => o.customer_phone === activeUser.phone)
-          .forEach((o) => {
-            if (o.createdAt) timestamps.push(new Date(o.createdAt).getTime());
-            if (o.status === 'Đang giao hàng' || o.status === 'Đã vận chuyển') {
-              timestamps.push(new Date(o.updatedAt || o.createdAt || Date.now()).getTime());
-            }
-          });
+  const computeUnreadForUser = useCallback(
+    async (activeUser: User | null, activePrefs: AppPreferences = prefs) => {
+      if (!activeUser) {
+        setUnreadNotifCount(0);
+        return;
       }
+      try {
+        const [orders, supports, lastReadRaw] = await Promise.all([
+          activePrefs.notifyOrders ? fetchAllOrders() : Promise.resolve([]),
+          activePrefs.notifySupportReplies ? fetchSupports() : Promise.resolve([]),
+          AsyncStorage.getItem(LAST_READ_NOTIFS_KEY).catch(() => '0'),
+        ]);
+        const lastRead = Number(lastReadRaw || 0);
+        const timestamps: number[] = [];
 
-      supports
-        .filter(
-          (s) =>
-            (s.customer === activeUser.username || (activeUser.phone && s.phone === activeUser.phone)) &&
-            s.status === 'Đã trả lời' &&
-            Boolean(s.admin_reply)
-        )
-        .forEach((s) => {
-          timestamps.push(new Date(s.updatedAt || s.createdAt || Date.now()).getTime());
-        });
+        if (activePrefs.notifyOrders && activeUser.phone) {
+          orders
+            .filter((o) => o.customer_phone === activeUser.phone)
+            .forEach((o) => {
+              if (o.createdAt) timestamps.push(new Date(o.createdAt).getTime());
+              if (o.status === 'Đang giao hàng' || o.status === 'Đã vận chuyển') {
+                timestamps.push(new Date(o.updatedAt || o.createdAt || Date.now()).getTime());
+              }
+            });
+        }
 
-      setUnreadNotifCount(timestamps.filter((ts) => ts > lastRead).length);
-    } catch {
-      // ignore offline notif fetch failures
-    }
-  }, []);
+        if (activePrefs.notifySupportReplies) {
+          supports
+            .filter(
+              (s) =>
+                (s.customer === activeUser.username || (activeUser.phone && s.phone === activeUser.phone)) &&
+                s.status === 'Đã trả lời' &&
+                Boolean(s.admin_reply)
+            )
+            .forEach((s) => {
+              timestamps.push(new Date(s.updatedAt || s.createdAt || Date.now()).getTime());
+            });
+        }
+
+        setUnreadNotifCount(timestamps.filter((ts) => ts > lastRead).length);
+      } catch {
+        // ignore offline notif fetch failures
+      }
+    },
+    [prefs]
+  );
 
   const loadUserCollections = useCallback(
-    async (activeUser: User | null) => {
+    async (activeUser: User | null, activePrefs: AppPreferences = prefs) => {
       const username = activeUser?.username;
       const [localCartRaw, localFavRaw, savedVouchersRaw, usedVouchersRaw] = await Promise.all([
         AsyncStorage.getItem(cartStorageKey(username)).catch(() => null),
@@ -126,7 +147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSavedVoucherCodes(savedVouchersRaw ? JSON.parse(savedVouchersRaw) : []);
       setUsedVoucherCodes(usedVouchersRaw ? JSON.parse(usedVouchersRaw) : []);
 
-      if (username) {
+      if (username && activePrefs.syncCloudData) {
         const [serverCart, serverFavs] = await Promise.all([
           fetchServerCart(username),
           fetchServerFavorites(username),
@@ -141,37 +162,71 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      computeUnreadForUser(activeUser);
+      computeUnreadForUser(activeUser, activePrefs);
     },
-    [computeUnreadForUser]
+    [computeUnreadForUser, prefs]
   );
 
   useEffect(() => {
     (async () => {
       try {
-        const storedUser = await AsyncStorage.getItem(USER_STORAGE_KEY);
+        const [storedUser, storedPrefsRaw] = await Promise.all([
+          AsyncStorage.getItem(USER_STORAGE_KEY),
+          AsyncStorage.getItem(PREFS_STORAGE_KEY).catch(() => null),
+        ]);
+        const parsedPrefs: AppPreferences = storedPrefsRaw
+          ? { ...DEFAULT_PREFS, ...(JSON.parse(storedPrefsRaw) as Partial<AppPreferences>) }
+          : DEFAULT_PREFS;
+        setPrefs(parsedPrefs);
         const parsedUser = storedUser ? (JSON.parse(storedUser) as User) : null;
         setUser(parsedUser);
-        await loadUserCollections(parsedUser);
+        await loadUserCollections(parsedUser, parsedPrefs);
       } finally {
         setIsHydrated(true);
       }
     })();
-  }, [loadUserCollections]);
+    // Hydrate once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const persistCart = useCallback((nextCart: CartItem[], activeUser: User | null) => {
-    AsyncStorage.setItem(cartStorageKey(activeUser?.username), JSON.stringify(nextCart)).catch(() => {});
-    if (activeUser?.username) {
-      syncServerCart(activeUser.username, nextCart);
+  const updatePrefs = useCallback(
+    async (patch: Partial<AppPreferences>) => {
+      const next = { ...prefs, ...patch };
+      setPrefs(next);
+      await AsyncStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      if ('notifyOrders' in patch || 'notifySupportReplies' in patch) {
+        computeUnreadForUser(user, next);
+      }
+    },
+    [computeUnreadForUser, prefs, user]
+  );
+
+  const clearDeviceCache = useCallback(async () => {
+    await clearCatalogCaches();
+    if (Platform.OS !== 'web') {
+      await Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]).catch(() => {});
     }
   }, []);
 
-  const persistFavorites = useCallback((nextFavs: Product[], activeUser: User | null) => {
-    AsyncStorage.setItem(favStorageKey(activeUser?.username), JSON.stringify(nextFavs)).catch(() => {});
-    if (activeUser?.username) {
-      syncServerFavorites(activeUser.username, nextFavs);
-    }
-  }, []);
+  const persistCart = useCallback(
+    (nextCart: CartItem[], activeUser: User | null) => {
+      AsyncStorage.setItem(cartStorageKey(activeUser?.username), JSON.stringify(nextCart)).catch(() => {});
+      if (activeUser?.username && prefs.syncCloudData) {
+        syncServerCart(activeUser.username, nextCart);
+      }
+    },
+    [prefs.syncCloudData]
+  );
+
+  const persistFavorites = useCallback(
+    (nextFavs: Product[], activeUser: User | null) => {
+      AsyncStorage.setItem(favStorageKey(activeUser?.username), JSON.stringify(nextFavs)).catch(() => {});
+      if (activeUser?.username && prefs.syncCloudData) {
+        syncServerFavorites(activeUser.username, nextFavs);
+      }
+    },
+    [prefs.syncCloudData]
+  );
 
   const addToCart = useCallback(
     (product: Product, qty = 1) => {
@@ -311,8 +366,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         unreadNotifCount,
         isOffline,
         isHydrated,
+        prefs,
         totalCartItems,
         cartSubtotal,
+        updatePrefs,
+        clearDeviceCache,
         addToCart,
         updateCartQty,
         removeFromCart,

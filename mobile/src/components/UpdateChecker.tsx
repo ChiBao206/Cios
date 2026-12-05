@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as Updates from 'expo-updates';
 import { Ionicons } from '@expo/vector-icons';
 import {
   applyOtaUpdate,
@@ -19,51 +20,87 @@ import {
   openUnknownAppInstallSettings,
   type AppVersionInfo,
   type AvailableUpdate,
+  type OtaUpdateInfo,
 } from '../services/updateService';
+import { useApp } from '../context/AppContext';
+import { getLabels } from '../i18n/translations';
+
+export type ActiveAvailableUpdate =
+  | { kind: 'ota'; otaInfo: OtaUpdateInfo }
+  | { kind: 'apk'; info: AppVersionInfo };
 
 interface UpdateContextValue {
   appVersion: string;
+  otaChannel: string;
+  currentUpdateId: string | null;
+  availableUpdate: ActiveAvailableUpdate | null;
   checking: boolean;
-  checkForUpdatesNow: () => Promise<void>;
+  updating: boolean;
+  progress: number;
+  installError: string | null;
+  lastCheckedAt: Date | null;
+  checkForUpdatesNow: (silent?: boolean) => Promise<AvailableUpdate>;
+  startAvailableUpdate: () => Promise<void>;
+  openUpdateModal: () => void;
+  openInstallSettings: () => Promise<void>;
 }
 
 const UpdateContext = createContext<UpdateContextValue>({
   appVersion: '1.0.2',
+  otaChannel: 'preview',
+  currentUpdateId: null,
+  availableUpdate: null,
   checking: false,
-  checkForUpdatesNow: async () => {},
+  updating: false,
+  progress: 0,
+  installError: null,
+  lastCheckedAt: null,
+  checkForUpdatesNow: async () => ({ kind: 'none', reason: 'up-to-date' }),
+  startAvailableUpdate: async () => {},
+  openUpdateModal: () => {},
+  openInstallSettings: async () => {},
 });
 
 export function useAppUpdate() {
   return useContext(UpdateContext);
 }
 
-type PromptState =
-  | { kind: 'ota' }
-  | { kind: 'apk'; info: AppVersionInfo }
-  | null;
-
 export function UpdateProvider({ children }: { children: React.ReactNode }) {
+  const { prefs } = useApp();
+  const labels = getLabels(prefs.language);
   const appVersion = getInstalledAppVersion();
+  const otaChannel = Updates.channel || 'preview';
+  const currentUpdateId = Updates.updateId || null;
+
+  const [availableUpdate, setAvailableUpdate] = useState<ActiveAvailableUpdate | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [prompt, setPrompt] = useState<PromptState>(null);
   const [updating, setUpdating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [installError, setInstallError] = useState<string | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
   const dismissedThisSession = useRef(false);
 
-  const openPromptFromResult = useCallback((result: AvailableUpdate) => {
+  const syncFoundUpdate = useCallback((result: AvailableUpdate, openModal: boolean) => {
     if (result.kind === 'apk') {
-      setInstallError(null);
-      setProgress(0);
-      setPrompt({ kind: 'apk', info: result.info });
+      setAvailableUpdate({ kind: 'apk', info: result.info });
+      if (openModal) {
+        setInstallError(null);
+        setProgress(0);
+        setModalVisible(true);
+      }
       return true;
     }
     if (result.kind === 'ota') {
-      setInstallError(null);
-      setProgress(0);
-      setPrompt({ kind: 'ota' });
+      setAvailableUpdate({ kind: 'ota', otaInfo: result.otaInfo });
+      if (openModal) {
+        setInstallError(null);
+        setProgress(0);
+        setModalVisible(true);
+      }
       return true;
     }
+    setAvailableUpdate(null);
     return false;
   }, []);
 
@@ -71,58 +108,79 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     const timer = setTimeout(async () => {
       if (dismissedThisSession.current || Platform.OS === 'web') return;
       const result = await checkAllUpdates();
-      openPromptFromResult(result);
+      setLastCheckedAt(new Date());
+      syncFoundUpdate(result, true);
     }, 2200);
     return () => clearTimeout(timer);
-  }, [openPromptFromResult]);
+  }, [syncFoundUpdate]);
 
-  const checkForUpdatesNow = useCallback(async () => {
-    if (checking || updating) return;
-    setChecking(true);
-    try {
-      const result = await checkAllUpdates();
-      if (result.kind !== 'none') {
-        openPromptFromResult(result);
-        return;
+  const checkForUpdatesNow = useCallback(
+    async (silent = false): Promise<AvailableUpdate> => {
+      if (checking || updating) {
+        return { kind: 'none', reason: 'up-to-date' };
       }
+      setChecking(true);
+      try {
+        const result = await checkAllUpdates();
+        setLastCheckedAt(new Date());
+        if (result.kind !== 'none') {
+          syncFoundUpdate(result, !silent);
+          return result;
+        }
+        setAvailableUpdate(null);
 
-      if (result.reason === 'expo-go' || result.reason === 'dev') {
-        Alert.alert(
-          'Đang chạy chế độ thử nghiệm',
-          `Phiên bản hiện tại: v${appVersion}.\nTính năng tự kiểm tra cập nhật OTA/APK hoạt động trên bản APK cài đặt chính thức.`
-        );
-      } else if (result.reason === 'web') {
-        Alert.alert('Phiên bản Web', 'Trình duyệt web luôn tự tải giao diện mới nhất khi làm mới trang.');
-      } else if (result.reason === 'error') {
-        Alert.alert('Không thể kiểm tra', 'Vui lòng kiểm tra kết nối mạng và thử lại.');
-      } else {
-        Alert.alert('Đã là bản mới nhất', `Bạn đang dùng CIOs Camera v${appVersion}.`);
+        if (!silent) {
+          if (result.reason === 'expo-go' || result.reason === 'dev') {
+            Alert.alert(
+              'Đang chạy chế độ thử nghiệm',
+              `Phiên bản hiện tại: v${appVersion}.\nTính năng tự kiểm tra cập nhật OTA/APK hoạt động trên bản APK cài đặt chính thức.`
+            );
+          } else if (result.reason === 'web') {
+            Alert.alert(
+              'Phiên bản Web',
+              'Trình duyệt web luôn tự tải giao diện mới nhất khi làm mới trang.'
+            );
+          } else if (result.reason === 'error') {
+            Alert.alert('Không thể kiểm tra', 'Vui lòng kiểm tra kết nối mạng và thử lại.');
+          } else {
+            Alert.alert('Đã là bản mới nhất', `Bạn đang dùng CIOs Camera v${appVersion}.`);
+          }
+        }
+        return result;
+      } finally {
+        setChecking(false);
       }
-    } finally {
-      setChecking(false);
-    }
-  }, [appVersion, checking, openPromptFromResult, updating]);
+    },
+    [appVersion, checking, syncFoundUpdate, updating]
+  );
 
   const handleDismiss = () => {
     if (updating) return;
     dismissedThisSession.current = true;
-    setPrompt(null);
+    setModalVisible(false);
     setInstallError(null);
     setProgress(0);
   };
 
-  const handleStartUpdate = async () => {
-    if (!prompt || updating) return;
+  const openUpdateModal = useCallback(() => {
+    if (!availableUpdate) return;
+    setInstallError(null);
+    setProgress(0);
+    setModalVisible(true);
+  }, [availableUpdate]);
+
+  const startAvailableUpdate = useCallback(async () => {
+    if (!availableUpdate || updating) return;
     setUpdating(true);
     setInstallError(null);
     setProgress(0);
 
     try {
-      if (prompt.kind === 'ota') {
+      if (availableUpdate.kind === 'ota') {
         await applyOtaUpdate();
         return;
       }
-      await downloadAndInstallApk(prompt.info.apkUrl, (pct) => setProgress(pct));
+      await downloadAndInstallApk(availableUpdate.info.apkUrl, (pct) => setProgress(pct));
     } catch (err) {
       const message =
         err instanceof Error && err.message
@@ -132,9 +190,9 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setUpdating(false);
     }
-  };
+  }, [availableUpdate, updating]);
 
-  const handleOpenSettings = async () => {
+  const openInstallSettings = useCallback(async () => {
     try {
       await openUnknownAppInstallSettings();
     } catch {
@@ -143,49 +201,70 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
         'Vào Cài đặt điện thoại → Ứng dụng → CIOs Camera → Cài đặt ứng dụng không xác định → Cho phép.'
       );
     }
-  };
+  }, []);
 
   const handleOpenBrowser = async () => {
-    if (prompt?.kind !== 'apk') return;
+    if (availableUpdate?.kind !== 'apk') return;
     try {
-      await Linking.openURL(prompt.info.apkUrl);
+      await Linking.openURL(availableUpdate.info.apkUrl);
     } catch {
       Alert.alert('Lỗi', 'Không mở được trình duyệt tải xuống.');
     }
   };
 
   return (
-    <UpdateContext.Provider value={{ appVersion, checking, checkForUpdatesNow }}>
+    <UpdateContext.Provider
+      value={{
+        appVersion,
+        otaChannel,
+        currentUpdateId,
+        availableUpdate,
+        checking,
+        updating,
+        progress,
+        installError,
+        lastCheckedAt,
+        checkForUpdatesNow,
+        startAvailableUpdate,
+        openUpdateModal,
+        openInstallSettings,
+      }}
+    >
       {children}
 
-      <Modal visible={Boolean(prompt)} transparent animationType="fade" onRequestClose={handleDismiss}>
+      <Modal
+        visible={modalVisible && Boolean(availableUpdate)}
+        transparent
+        animationType="fade"
+        onRequestClose={handleDismiss}
+      >
         <View style={styles.backdrop}>
           <View style={styles.card}>
             <View style={styles.iconCircle}>
               <Ionicons
-                name={prompt?.kind === 'ota' ? 'flash' : 'cloud-download'}
+                name={availableUpdate?.kind === 'ota' ? 'flash' : 'cloud-download'}
                 size={28}
                 color="#0284c7"
               />
             </View>
 
             <Text style={styles.title}>
-              {prompt?.kind === 'apk'
-                ? `Có phiên bản mới (v${prompt.info.latestVersion})`
-                : 'Đã có bản cập nhật mới'}
+              {availableUpdate?.kind === 'apk'
+                ? `${labels.settings.newUpdateFound} (v${availableUpdate.info.latestVersion})`
+                : labels.settings.newUpdateFound}
             </Text>
 
             <Text style={styles.desc}>
-              {prompt?.kind === 'apk'
-                ? prompt.info.releaseNotes
-                : 'Bản nâng cấp mới đã sẵn sàng. Nhấn Cập nhật ngay để áp dụng tức thì mà không cần cài lại app.'}
+              {availableUpdate?.kind === 'apk'
+                ? availableUpdate.info.releaseNotes
+                : availableUpdate?.otaInfo.message || labels.settings.otaTypeLabel}
             </Text>
 
-            {prompt?.kind === 'apk' && (
+            {availableUpdate?.kind === 'apk' && (
               <Text style={styles.note}>
                 Ứng dụng sẽ tự tải file cài đặt (~
-                {prompt.info.apkSize
-                  ? `${(prompt.info.apkSize / (1024 * 1024)).toFixed(1)} MB`
+                {availableUpdate.info.apkSize
+                  ? `${(availableUpdate.info.apkSize / (1024 * 1024)).toFixed(1)} MB`
                   : 'APK'}
                 ) ngay bên trong app và mở hộp thoại xác nhận cập nhật của Android.
               </Text>
@@ -193,7 +272,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
 
             {updating && (
               <View style={styles.progressWrap}>
-                {prompt?.kind === 'apk' ? (
+                {availableUpdate?.kind === 'apk' ? (
                   <>
                     <View style={styles.progressTrack}>
                       <View style={[styles.progressFill, { width: `${progress}%` }]} />
@@ -203,7 +282,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
                 ) : (
                   <View style={styles.otaLoadingRow}>
                     <ActivityIndicator size="small" color="#0284c7" />
-                    <Text style={styles.progressText}>Đang tải và khởi động lại app...</Text>
+                    <Text style={styles.progressText}>{labels.common.updating}</Text>
                   </View>
                 )}
               </View>
@@ -212,13 +291,17 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
             {installError && (
               <View style={styles.errorBox}>
                 <Text style={styles.errorText}>{installError}</Text>
-                {prompt?.kind === 'apk' && (
+                {availableUpdate?.kind === 'apk' && (
                   <View style={styles.fallbackRow}>
-                    <TouchableOpacity onPress={handleOpenSettings} style={styles.fallbackBtn}>
-                      <Text style={styles.fallbackBtnText}>Cấp quyền cài đặt</Text>
+                    <TouchableOpacity onPress={openInstallSettings} style={styles.fallbackBtn}>
+                      <Text style={styles.fallbackBtnText}>
+                        {labels.settings.openSettingsPermission}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={handleOpenBrowser} style={styles.fallbackBtnOutline}>
-                      <Text style={styles.fallbackBtnOutlineText}>Tải qua trình duyệt</Text>
+                      <Text style={styles.fallbackBtnOutlineText}>
+                        {labels.settings.downloadViaBrowser}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -231,16 +314,16 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
                 disabled={updating}
                 style={[styles.laterBtn, updating && styles.btnDisabled]}
               >
-                <Text style={styles.laterText}>Để sau</Text>
+                <Text style={styles.laterText}>{labels.common.later}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={handleStartUpdate}
+                onPress={startAvailableUpdate}
                 disabled={updating}
                 style={[styles.updateBtn, updating && styles.btnDisabled]}
               >
                 <Ionicons name="refresh" size={16} color="#ffffff" />
                 <Text style={styles.updateText}>
-                  {updating ? 'Đang cập nhật...' : 'Cập nhật ngay'}
+                  {updating ? labels.common.updating : labels.common.updateNow}
                 </Text>
               </TouchableOpacity>
             </View>

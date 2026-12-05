@@ -30,6 +30,8 @@ import {
   readCatalogCacheSnapshot,
 } from '../services/api';
 import { useApp } from '../context/AppContext';
+import { useAppUpdate } from '../components/UpdateChecker';
+import { getLabels } from '../i18n/translations';
 import OfflineNotice from '../components/OfflineNotice';
 import ProductCard from '../components/ProductCard';
 import type { RootStackParamList } from '../navigation/types';
@@ -71,6 +73,7 @@ interface HomeListHeaderProps {
   filteredCount: number;
   onGoContact: () => void;
   onGoProjects: () => void;
+  homeLabels: ReturnType<typeof getLabels>['home'];
 }
 
 const HomeListHeader = memo(function HomeListHeader({
@@ -91,6 +94,7 @@ const HomeListHeader = memo(function HomeListHeader({
   filteredCount,
   onGoContact,
   onGoProjects,
+  homeLabels,
 }: HomeListHeaderProps) {
   return (
     <View>
@@ -106,19 +110,19 @@ const HomeListHeader = memo(function HomeListHeader({
       <View style={styles.heroCard}>
         <View style={styles.heroPill}>
           <Ionicons name="shield-checkmark" size={14} color="#bae6fd" />
-          <Text style={styles.heroPillText}>Công nghệ Camera AI 4.0 Tiên Tiến</Text>
+          <Text style={styles.heroPillText}>{homeLabels.heroTag}</Text>
         </View>
-        <Text style={styles.heroTitle}>Giải Pháp An Ninh Toàn Diện</Text>
+        <Text style={styles.heroTitle}>{homeLabels.heroTitle}</Text>
         <Text style={styles.heroSub}>
           Camera 4K Ultra HD, thiết bị mạng chuyên dụng, bảo hành 24 tháng 1 đổi 1.
         </Text>
         <View style={styles.heroActions}>
           <TouchableOpacity onPress={onGoContact} style={styles.heroPrimaryBtn}>
             <Ionicons name="call" size={14} color="#0c4a6e" />
-            <Text style={styles.heroPrimaryText}>Tư vấn miễn phí</Text>
+            <Text style={styles.heroPrimaryText}>{homeLabels.consultBtn}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={onGoProjects} style={styles.heroOutlineBtn}>
-            <Text style={styles.heroOutlineText}>Xem dự án</Text>
+            <Text style={styles.heroOutlineText}>{homeLabels.projectsBtn}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -128,7 +132,7 @@ const HomeListHeader = memo(function HomeListHeader({
         <TextInput
           value={searchText}
           onChangeText={onChangeSearch}
-          placeholder="Tìm camera, wifi, đầu ghi..."
+          placeholder={homeLabels.searchPlaceholder}
           placeholderTextColor="#94a3b8"
           style={styles.searchInput}
           returnKeyType="search"
@@ -171,7 +175,7 @@ const HomeListHeader = memo(function HomeListHeader({
 
       {hotProducts.length > 0 && (
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionLabel}>Top Bán Chạy</Text>
+          <Text style={styles.sectionLabel}>{homeLabels.topSelling}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
             {hotProducts.map((item) => (
               <TouchableOpacity
@@ -196,7 +200,7 @@ const HomeListHeader = memo(function HomeListHeader({
         </View>
       )}
 
-      <Text style={styles.sectionLabel}>Danh mục thiết bị</Text>
+      <Text style={styles.sectionLabel}>{homeLabels.categories}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
         <TouchableOpacity
           onPress={() => onSelectCat('all')}
@@ -235,7 +239,7 @@ const HomeListHeader = memo(function HomeListHeader({
       </ScrollView>
 
       <View style={styles.listHeader}>
-        <Text style={styles.sectionTitle}>Tất cả sản phẩm ({filteredCount})</Text>
+        <Text style={styles.sectionTitle}>{homeLabels.allProducts} ({filteredCount})</Text>
       </View>
     </View>
   );
@@ -252,7 +256,10 @@ export default function HomeScreen() {
     unreadNotifCount,
     savedVoucherCodes,
     saveVoucherCode,
+    prefs,
   } = useApp();
+  const { availableUpdate } = useAppUpdate();
+  const homeLabels = useMemo(() => getLabels(prefs.language).home, [prefs.language]);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -433,6 +440,10 @@ export default function HomeScreen() {
               </View>
             )}
           </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('Settings')} style={styles.headerIconBtn}>
+            <Ionicons name="settings-outline" size={22} color="#0c4a6e" />
+            {Boolean(availableUpdate) && <View style={styles.settingsDot} />}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -474,6 +485,7 @@ export default function HomeScreen() {
               filteredCount={filteredProducts.length}
               onGoContact={handleGoContact}
               onGoProjects={handleGoProjects}
+              homeLabels={homeLabels}
             />
           }
           refreshControl={
@@ -543,6 +555,17 @@ const styles = StyleSheet.create({
   },
   adminPillText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
   headerIconBtn: { position: 'relative', padding: 6 },
+  settingsDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#ef4444',
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
+  },
   badge: {
     position: 'absolute',
     top: -1,

@@ -12,6 +12,7 @@ export type RootStackParamList = {
   MainTabs: { screen?: keyof RootTabParamList } | undefined;
   ProductDetail: { product: Product };
   Notifications: undefined;
+  Settings: undefined;
   Admin: undefined;
   Login: undefined;
   Register: undefined;
