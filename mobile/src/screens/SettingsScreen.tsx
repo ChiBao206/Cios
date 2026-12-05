@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useApp } from '../context/AppContext';
 import { useAppUpdate } from '../components/UpdateChecker';
@@ -116,6 +116,8 @@ function SettingActionRow({
 
 export default function SettingsScreen() {
   const navigation = useNavigation<NavProp>();
+  const route = useRoute();
+  const isTabScreen = route.name === 'SettingsTab';
   const { user, prefs, updatePrefs, clearDeviceCache, signOut } = useApp();
   const {
     appVersion,
@@ -134,6 +136,7 @@ export default function SettingsScreen() {
   const labels = getLabels(prefs.language);
   const t = labels.settings;
   const faqItems = prefs.language === 'en' ? FAQ_ITEMS_EN : FAQ_ITEMS_VI;
+  const canGoBack = navigation.canGoBack();
 
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
@@ -174,7 +177,11 @@ export default function SettingsScreen() {
                   ? 'Your account has been removed.'
                   : 'Tài khoản đã được xóa khỏi hệ thống.'
               );
-              navigation.goBack();
+              if (!isTabScreen && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('MainTabs', { screen: 'HomeTab' });
+              }
             } catch (err) {
               Alert.alert('Lỗi', err instanceof Error ? err.message : 'Không thể xóa tài khoản.');
             } finally {
@@ -190,11 +197,25 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#0c4a6e" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t.headerTitle}</Text>
-        <View style={{ width: 34 }} />
+        {!isTabScreen && canGoBack ? (
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={22} color="#0c4a6e" />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.headerBrandIcon}>
+            <Ionicons name="settings" size={18} color="#0284c7" />
+          </View>
+        )}
+        <Text style={[styles.headerTitle, (isTabScreen || !canGoBack) && styles.headerTitleTab]}>
+          {t.headerTitle}
+        </Text>
+        {!isTabScreen && canGoBack ? (
+          <View style={{ width: 34 }} />
+        ) : (
+          <View style={styles.headerVersionPill}>
+            <Text style={styles.headerVersionText}>v{appVersion}</Text>
+          </View>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -525,7 +546,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#f0f9ff',
   },
+  headerBrandIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#e0f2fe',
+  },
   headerTitle: { fontSize: 17.5, fontWeight: '800', color: '#0c4a6e' },
+  headerTitleTab: { flex: 1, marginLeft: 10 },
+  headerVersionPill: {
+    backgroundColor: '#f0f9ff',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  headerVersionText: { fontSize: 12, fontWeight: '800', color: '#0369a1' },
   scrollContent: { padding: 14, paddingBottom: 32, gap: 10 },
   sectionHeading: {
     fontSize: 12.5,

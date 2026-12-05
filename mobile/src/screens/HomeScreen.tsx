@@ -440,7 +440,10 @@ export default function HomeScreen() {
               </View>
             )}
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.navigate('Settings')} style={styles.headerIconBtn}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('MainTabs', { screen: 'SettingsTab' })}
+            style={styles.headerIconBtn}
+          >
             <Ionicons name="settings-outline" size={22} color="#0c4a6e" />
             {Boolean(availableUpdate) && <View style={styles.settingsDot} />}
           </TouchableOpacity>

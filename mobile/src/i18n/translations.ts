@@ -8,6 +8,7 @@ export const TRANSLATIONS = {
       contact: 'Liên hệ',
       cart: 'Giỏ hàng',
       profile: 'Tài khoản',
+      settings: 'Cài đặt',
     },
     common: {
       settings: 'Cài đặt',
@@ -87,6 +88,7 @@ export const TRANSLATIONS = {
       contact: 'Contact',
       cart: 'Cart',
       profile: 'Account',
+      settings: 'Settings',
     },
     common: {
       settings: 'Settings',

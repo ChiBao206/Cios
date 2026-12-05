@@ -44,7 +44,7 @@ export default function ProfileScreen() {
 
   const renderSettingsButton = () => (
     <TouchableOpacity
-      onPress={() => navigation.navigate('Settings')}
+      onPress={() => navigation.navigate('MainTabs', { screen: 'SettingsTab' })}
       style={styles.settingsHeaderBtn}
       accessibilityLabel={labels.common.settings}
     >
@@ -56,7 +56,7 @@ export default function ProfileScreen() {
 
   const renderVersionCard = () => (
     <TouchableOpacity
-      onPress={() => navigation.navigate('Settings')}
+      onPress={() => navigation.navigate('MainTabs', { screen: 'SettingsTab' })}
       activeOpacity={0.85}
       style={styles.versionCard}
     >

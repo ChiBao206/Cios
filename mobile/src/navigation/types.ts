@@ -6,6 +6,7 @@ export type RootTabParamList = {
   ContactTab: undefined;
   CartTab: undefined;
   ProfileTab: undefined;
+  SettingsTab: undefined;
 };
 
 export type RootStackParamList = {

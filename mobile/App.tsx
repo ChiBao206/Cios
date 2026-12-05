@@ -7,7 +7,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/context/AppContext';
-import { UpdateProvider } from './src/components/UpdateChecker';
+import { UpdateProvider, useAppUpdate } from './src/components/UpdateChecker';
 import { preloadCatalogData } from './src/services/api';
 import HomeScreen from './src/screens/HomeScreen';
 import ProjectsScreen from './src/screens/ProjectsScreen';
@@ -28,6 +28,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function MainTabs() {
   const { totalCartItems, prefs } = useApp();
+  const { availableUpdate } = useAppUpdate();
   const labels = getLabels(prefs.language);
 
   return (
@@ -36,25 +37,37 @@ function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: '#0284c7',
         tabBarInactiveTintColor: '#64748b',
+        tabBarAllowFontScaling: false,
         tabBarStyle: {
           height: 62,
-          paddingBottom: 8,
-          paddingTop: 6,
+          paddingBottom: 7,
+          paddingTop: 5,
+          paddingHorizontal: 2,
           backgroundColor: '#ffffff',
           borderTopColor: '#e0f2fe',
         },
+        tabBarItemStyle: {
+          paddingHorizontal: 0,
+        },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '700',
         },
-        tabBarIcon: ({ focused, color, size }) => {
+        tabBarBadgeStyle: {
+          fontSize: 10,
+          minWidth: 16,
+          height: 16,
+          lineHeight: 15,
+        },
+        tabBarIcon: ({ focused, color }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'home-outline';
           if (route.name === 'HomeTab') iconName = focused ? 'home' : 'home-outline';
           else if (route.name === 'ProjectsTab') iconName = focused ? 'construct' : 'construct-outline';
           else if (route.name === 'ContactTab') iconName = focused ? 'headset' : 'headset-outline';
           else if (route.name === 'CartTab') iconName = focused ? 'cart' : 'cart-outline';
           else if (route.name === 'ProfileTab') iconName = focused ? 'person' : 'person-outline';
-          return <Ionicons name={iconName} size={size} color={color} />;
+          else if (route.name === 'SettingsTab') iconName = focused ? 'settings' : 'settings-outline';
+          return <Ionicons name={iconName} size={20} color={color} />;
         },
       })}
     >
@@ -70,6 +83,14 @@ function MainTabs() {
         }}
       />
       <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: labels.tabs.profile }} />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{
+          title: labels.tabs.settings,
+          tabBarBadge: availableUpdate ? '!' : undefined,
+        }}
+      />
     </Tab.Navigator>
   );
 }
