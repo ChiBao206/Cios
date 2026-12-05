@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/ChiBao206/Cios/releases/latest';
 const DEFAULT_APK_URL =
   'https://github.com/ChiBao206/Cios/releases/latest/download/CIOs-Camera.apk';
@@ -31,7 +33,7 @@ export async function GET() {
         Accept: 'application/vnd.github+json',
         'User-Agent': 'CIOs-Camera-App',
       },
-      next: { revalidate: 300 },
+      cache: 'no-store',
     });
 
     if (!res.ok) {
@@ -60,7 +62,7 @@ export async function GET() {
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+          'Cache-Control': 'public, s-maxage=90, stale-while-revalidate=180',
         },
       }
     );
