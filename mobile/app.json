@@ -3,7 +3,15 @@
     "name": "CIOs Camera",
     "slug": "cios-camera",
     "scheme": "cios-camera",
-    "version": "1.0.1",
+    "version": "1.0.2",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9f987483-293f-40e7-af63-7bf64fca3a03",
+      "enabled": true,
+      "checkAutomatically": "ON_ERROR_RECOVERY"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,6 +21,9 @@
     },
     "android": {
       "package": "com.cios.camera",
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#001A31",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -27,7 +38,8 @@
       "expo-font",
       "expo-web-browser",
       "expo-image",
-      "expo-video"
+      "expo-video",
+      "expo-updates"
     ],
     "extra": {
       "eas": {

@@ -29,6 +29,7 @@ import {
   updateUserProfile,
 } from '../services/api';
 import OfflineNotice from '../components/OfflineNotice';
+import { useAppUpdate } from '../components/UpdateChecker';
 import type { RootStackParamList } from '../navigation/types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -36,6 +37,20 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 export default function ProfileScreen() {
   const navigation = useNavigation<NavProp>();
   const { user, favorites, signOut, updateUserLocal, addToCart, toggleFavorite, isOffline } = useApp();
+  const { appVersion, checking, checkForUpdatesNow } = useAppUpdate();
+
+  const renderVersionCard = () => (
+    <View style={styles.versionCard}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.versionTitle}>CIOs Camera • Phiên bản v{appVersion}</Text>
+        <Text style={styles.versionSub}>Tự động kiểm tra cập nhật OTA & APK</Text>
+      </View>
+      <TouchableOpacity onPress={checkForUpdatesNow} disabled={checking} style={styles.versionBtn}>
+        <Ionicons name="refresh" size={14} color="#0284c7" />
+        <Text style={styles.versionBtnText}>{checking ? 'Đang kiểm tra...' : 'Kiểm tra'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   const [activeTab, setActiveTab] = useState<'orders' | 'favorites' | 'support' | 'info'>('orders');
   const [orderSubTab, setOrderSubTab] = useState<'active' | 'done' | 'cancelled'>('active');
@@ -237,6 +252,7 @@ export default function ProfileScreen() {
           <TouchableOpacity onPress={() => navigation.navigate('Register')} style={styles.outlineBtn}>
             <Text style={styles.outlineBtnText}>Tạo tài khoản mới</Text>
           </TouchableOpacity>
+          {renderVersionCard()}
         </View>
       </SafeAreaView>
     );
@@ -529,6 +545,8 @@ export default function ProfileScreen() {
             </View>
           </View>
         )}
+
+        {renderVersionCard()}
       </ScrollView>
     </SafeAreaView>
   );
@@ -722,4 +740,29 @@ const styles = StyleSheet.create({
     color: '#0f172a',
     backgroundColor: '#f8fafc',
   },
+  versionCard: {
+    width: '100%',
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+  },
+  versionTitle: { fontSize: 13.5, fontWeight: '800', color: '#0c4a6e' },
+  versionSub: { fontSize: 11.5, color: '#64748b', marginTop: 2 },
+  versionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#e0f2fe',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  versionBtnText: { color: '#0284c7', fontSize: 12, fontWeight: '700' },
 });

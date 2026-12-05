@@ -7,6 +7,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/context/AppContext';
+import { UpdateProvider } from './src/components/UpdateChecker';
 import { preloadCatalogData } from './src/services/api';
 import HomeScreen from './src/screens/HomeScreen';
 import ProjectsScreen from './src/screens/ProjectsScreen';
@@ -138,20 +139,22 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <View style={{ flex: 1 }}>
-          <NavigationContainer>
-            <StatusBar style="dark" />
-            <Stack.Navigator screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="MainTabs" component={MainTabs} />
-              <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
-              <Stack.Screen name="Notifications" component={NotificationsScreen} />
-              <Stack.Screen name="Admin" component={AdminScreen} />
-              <Stack.Screen name="Login" component={LoginScreen} />
-              <Stack.Screen name="Register" component={RegisterScreen} />
-            </Stack.Navigator>
-          </NavigationContainer>
-          {showSplash && <LaunchSplash onDone={() => setShowSplash(false)} />}
-        </View>
+        <UpdateProvider>
+          <View style={{ flex: 1 }}>
+            <NavigationContainer>
+              <StatusBar style="dark" />
+              <Stack.Navigator screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="MainTabs" component={MainTabs} />
+                <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
+                <Stack.Screen name="Notifications" component={NotificationsScreen} />
+                <Stack.Screen name="Admin" component={AdminScreen} />
+                <Stack.Screen name="Login" component={LoginScreen} />
+                <Stack.Screen name="Register" component={RegisterScreen} />
+              </Stack.Navigator>
+            </NavigationContainer>
+            {showSplash && <LaunchSplash onDone={() => setShowSplash(false)} />}
+          </View>
+        </UpdateProvider>
       </AppProvider>
     </SafeAreaProvider>
   );
