@@ -15,6 +15,28 @@ import type {
 
 export const API_BASE_URL = 'https://cios-vert.vercel.app';
 const REQUEST_TIMEOUT_MS = 12000;
+const AUTH_TOKEN_KEY = 'cios_auth_token';
+
+let inMemoryAuthToken: string | null = null;
+
+export async function hydrateAuthToken(): Promise<string | null> {
+  if (inMemoryAuthToken) return inMemoryAuthToken;
+  const saved = await AsyncStorage.getItem(AUTH_TOKEN_KEY).catch(() => null);
+  inMemoryAuthToken = saved;
+  return saved;
+}
+
+export async function setAuthToken(token: string | null | undefined): Promise<void> {
+  if (token) {
+    inMemoryAuthToken = token;
+    await AsyncStorage.setItem(AUTH_TOKEN_KEY, token).catch(() => {});
+  }
+}
+
+export async function clearAuthToken(): Promise<void> {
+  inMemoryAuthToken = null;
+  await AsyncStorage.removeItem(AUTH_TOKEN_KEY).catch(() => {});
+}
 
 const CACHE_KEYS = {
   PRODUCTS: 'cios_cache_products',
@@ -58,9 +80,18 @@ async function fetchWithTimeout(path: string, init?: RequestInit): Promise<Respo
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
+    const isExternal = path.startsWith('http') && !path.startsWith(API_BASE_URL);
     const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
+    const headers = new Headers(init?.headers || {});
+    if (!isExternal && !headers.has('Authorization')) {
+      const token = inMemoryAuthToken || (await hydrateAuthToken());
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+    }
     return await fetch(url, {
       ...init,
+      headers,
       signal: controller.signal,
     });
   } finally {
@@ -251,21 +282,21 @@ export async function fetchAllUsers(): Promise<User[]> {
 }
 
 export async function loginUser(usernameOrEmail: string, password: string): Promise<User> {
-  const res = await fetchWithTimeout('/api/users');
-  if (!res.ok) {
-    throw new Error('Không thể kết nối máy chủ. Vui lòng kiểm tra lại mạng.');
+  const res = await fetchWithTimeout('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usernameOrEmail: usernameOrEmail.trim(), password }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    user?: User;
+    token?: string;
+    message?: string;
+  };
+  if (!res.ok || !data.user) {
+    throw new Error(data.message || 'Tên đăng nhập hoặc mật khẩu không chính xác.');
   }
-  const users = (await res.json()) as Array<User & { password?: string }>;
-  const normalized = usernameOrEmail.trim();
-  const matched = users.find(
-    (u) => (u.username === normalized || u.email === normalized) && u.password === password
-  );
-  if (!matched) {
-    throw new Error('Tên đăng nhập hoặc mật khẩu không chính xác.');
-  }
-  const safeUser: User = { ...matched };
-  delete (safeUser as { password?: string }).password;
-  return safeUser;
+  await setAuthToken(data.token);
+  return data.user;
 }
 
 export async function registerUser(payload: {
@@ -275,21 +306,7 @@ export async function registerUser(payload: {
   email: string;
   password: string;
 }): Promise<User> {
-  const checkRes = await fetchWithTimeout('/api/users');
-  if (!checkRes.ok) {
-    throw new Error('Không thể kiểm tra tài khoản lúc này. Vui lòng thử lại.');
-  }
-  const existingUsers = (await checkRes.json()) as User[];
-  const conflict = existingUsers.find(
-    (u) =>
-      u.username.toLowerCase() === payload.username.trim().toLowerCase() ||
-      u.email.toLowerCase() === payload.email.trim().toLowerCase()
-  );
-  if (conflict) {
-    throw new Error('Tên đăng nhập hoặc Email đã được sử dụng.');
-  }
-
-  const createRes = await fetchWithTimeout('/api/users', {
+  const createRes = await fetchWithTimeout('/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -298,16 +315,19 @@ export async function registerUser(payload: {
       email: payload.email.trim(),
       phone: payload.phone.trim(),
       password: payload.password,
-      role: '0',
     }),
   });
-  if (!createRes.ok) {
-    throw new Error('Đăng ký tài khoản thất bại. Vui lòng thử lại.');
+  const data = (await createRes.json().catch(() => ({}))) as {
+    user?: User;
+    token?: string;
+    message?: string;
+    error?: string;
+  };
+  if (!createRes.ok || !data.user) {
+    throw new Error(data.message || data.error || 'Đăng ký tài khoản thất bại. Vui lòng thử lại.');
   }
-  const created = (await createRes.json()) as User & { password?: string };
-  const safeUser: User = { ...created };
-  delete (safeUser as { password?: string }).password;
-  return safeUser;
+  await setAuthToken(data.token);
+  return data.user;
 }
 
 export function getGoogleAuthStartUrl(mobileRedirect: string): string {
@@ -318,54 +338,85 @@ export async function fetchGoogleSessionByToken(token: string): Promise<User> {
   const res = await fetchWithTimeout(`/api/auth/google/session?token=${encodeURIComponent(token)}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  const data = (await res.json().catch(() => ({}))) as { user?: User; error?: string };
+  const data = (await res.json().catch(() => ({}))) as {
+    user?: User;
+    token?: string;
+    error?: string;
+  };
   if (!res.ok || !data.user) {
     throw new Error('Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.');
   }
+  await setAuthToken(data.token);
   return data.user;
 }
 
-export async function sendForgotOtp(email: string): Promise<{ otp: string; userId: string }> {
+export async function sendForgotOtp(email: string): Promise<{ challengeToken: string }> {
   const normalized = email.trim().toLowerCase();
-  const res = await fetchWithTimeout('/api/users');
-  if (!res.ok) throw new Error('Không thể kết nối máy chủ.');
-  const users = (await res.json()) as User[];
-  const found = users.find((u) => String(u.email || '').trim().toLowerCase() === normalized);
-  if (!found) {
-    throw new Error('Email này chưa được đăng ký trong hệ thống.');
-  }
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  const mailRes = await fetchWithTimeout('/api/send-otp', {
+  const res = await fetchWithTimeout('/api/auth/forgot-password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: normalized, otp }),
+    body: JSON.stringify({ action: 'send', email: normalized }),
   });
-  if (!mailRes.ok) {
-    throw new Error('Không thể gửi email OTP lúc này.');
+  const data = (await res.json().catch(() => ({}))) as {
+    challengeToken?: string;
+    message?: string;
+  };
+  if (!res.ok || !data.challengeToken) {
+    throw new Error(data.message || 'Không thể gửi email OTP lúc này.');
   }
-  return { otp, userId: String(found._id || found.id || '') };
+  return { challengeToken: data.challengeToken };
 }
 
-export async function resetUserPassword(userId: string, newPassword: string): Promise<void> {
-  const res = await fetchWithTimeout(`/api/users?id=${encodeURIComponent(userId)}`, {
-    method: 'PUT',
+export async function verifyForgotOtp(email: string, otp: string, challengeToken: string): Promise<void> {
+  const res = await fetchWithTimeout('/api/auth/forgot-password', {
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: newPassword }),
+    body: JSON.stringify({
+      action: 'verify',
+      email: email.trim().toLowerCase(),
+      otp: otp.trim(),
+      challengeToken,
+    }),
   });
+  const data = (await res.json().catch(() => ({}))) as { message?: string };
   if (!res.ok) {
-    throw new Error('Không thể đặt lại mật khẩu.');
+    throw new Error(data.message || 'Mã OTP không chính xác hoặc đã hết hạn.');
   }
 }
 
-export async function changeUserPassword(userId: string, oldPass: string, newPass: string): Promise<void> {
-  const resCheck = await fetchWithTimeout('/api/users');
-  if (!resCheck.ok) throw new Error('Không thể kiểm tra mật khẩu cũ.');
-  const users = (await resCheck.json()) as Array<User & { password?: string }>;
-  const current = users.find((u) => String(u._id || u.id) === String(userId));
-  if (!current || current.password !== oldPass) {
-    throw new Error('Mật khẩu hiện tại không đúng.');
+export async function resetUserPasswordWithChallenge(
+  email: string,
+  otp: string,
+  challengeToken: string,
+  newPassword: string
+): Promise<void> {
+  const res = await fetchWithTimeout('/api/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'reset',
+      email: email.trim().toLowerCase(),
+      otp: otp.trim(),
+      challengeToken,
+      newPassword,
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { message?: string };
+  if (!res.ok) {
+    throw new Error(data.message || 'Không thể đặt lại mật khẩu.');
   }
-  await resetUserPassword(userId, newPass);
+}
+
+export async function changeUserPassword(_userId: string, oldPass: string, newPass: string): Promise<void> {
+  const res = await fetchWithTimeout('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ oldPassword: oldPass, newPassword: newPass }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { message?: string };
+  if (!res.ok) {
+    throw new Error(data.message || 'Mật khẩu hiện tại không đúng hoặc phiên đã hết hạn.');
+  }
 }
 
 export async function updateUserProfile(
@@ -418,6 +469,7 @@ export async function createOrder(
     user_id?: string;
     email?: string;
     note?: string;
+    voucherCode?: string;
   }
 ): Promise<Order> {
   const res = await fetchWithTimeout('/api/orders', {

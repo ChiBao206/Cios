@@ -3,6 +3,7 @@ import connectDB from '../../../lib/mongodb';
 import Product from '../../../models/Product';
 import db from '../../../db.json';
 import mongoose from 'mongoose';
+import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,6 +110,9 @@ export async function GET(request: Request) {
 // THÊM SẢN PHẨM MỚI (Dùng cho nút Thêm Mới)
 export async function POST(request: Request) {
   try {
+    if (!isAdminSession(getSessionFromRequest(request))) {
+      return NextResponse.json({ message: "Chỉ Admin mới có quyền thêm sản phẩm" }, { status: 403 });
+    }
     await connectDB();
     const body = await request.json();
     const newProduct = await Product.create(body);
@@ -121,6 +125,9 @@ export async function POST(request: Request) {
 // CẬP NHẬT SẢN PHẨM (Dùng cho nút Sửa & trừ tồn kho khi mua hàng)
 export async function PUT(request: Request) {
   try {
+    if (!isAdminSession(getSessionFromRequest(request))) {
+      return NextResponse.json({ message: "Chỉ Admin mới có quyền sửa sản phẩm" }, { status: 403 });
+    }
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
     const body = await request.json();
@@ -170,6 +177,9 @@ export async function PUT(request: Request) {
 // XÓA SẢN PHẨM KHỎI MONGODB (Hỗ trợ cả ObjectId và id số)
 export async function DELETE(request: Request) {
   try {
+    if (!isAdminSession(getSessionFromRequest(request))) {
+      return NextResponse.json({ message: "Chỉ Admin mới có quyền xóa sản phẩm" }, { status: 403 });
+    }
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
 

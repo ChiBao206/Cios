@@ -6,12 +6,16 @@ import { Image } from 'expo-image';
 import type { AppPreferences, CartItem, Product, User } from '../types';
 import { DEFAULT_LANGUAGE, isValidLanguage } from '../i18n/translations';
 import {
+  clearAuthToken,
   clearCatalogCaches,
   fetchAllOrders,
   fetchServerCart,
   fetchServerFavorites,
+  fetchSettings,
   fetchSupports,
+  fetchVouchers,
   getProductKey,
+  hydrateAuthToken,
   syncServerCart,
   syncServerFavorites,
 } from '../services/api';
@@ -19,6 +23,7 @@ import {
 const USER_STORAGE_KEY = 'cios_current_user';
 const LAST_READ_NOTIFS_KEY = 'cios_last_read_notifs';
 const PREFS_STORAGE_KEY = 'cios_app_preferences';
+const SEARCH_HISTORY_KEY = 'cios_search_history';
 const DEFAULT_PREFS: AppPreferences = {
   language: DEFAULT_LANGUAGE,
   notifyOrders: true,
@@ -44,10 +49,13 @@ interface AppContextValue {
   isOffline: boolean;
   isHydrated: boolean;
   prefs: AppPreferences;
+  searchHistory: string[];
   totalCartItems: number;
   cartSubtotal: number;
   updatePrefs: (patch: Partial<AppPreferences>) => Promise<void>;
   clearDeviceCache: () => Promise<void>;
+  recordSearchTerm: (term: string) => Promise<void>;
+  clearSearchHistory: () => Promise<void>;
   addToCart: (product: Product, qty?: number) => void;
   updateCartQty: (productKey: string, delta: number) => void;
   removeFromCart: (productKey: string) => void;
@@ -75,6 +83,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isOffline, setIsOffline] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const [prefs, setPrefs] = useState<AppPreferences>(DEFAULT_PREFS);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
 
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {
@@ -86,20 +95,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const computeUnreadForUser = useCallback(
     async (activeUser: User | null, activePrefs: AppPreferences = prefs) => {
-      if (!activeUser) {
-        setUnreadNotifCount(0);
-        return;
-      }
       try {
-        const [orders, supports, lastReadRaw] = await Promise.all([
-          activePrefs.notifyOrders ? fetchAllOrders() : Promise.resolve([]),
-          activePrefs.notifySupportReplies ? fetchSupports() : Promise.resolve([]),
+        const [orders, supports, vouchers, settings, lastReadRaw] = await Promise.all([
+          activeUser && activePrefs.notifyOrders ? fetchAllOrders() : Promise.resolve([]),
+          activeUser && activePrefs.notifySupportReplies ? fetchSupports() : Promise.resolve([]),
+          activePrefs.notifyPromotions ? fetchVouchers() : Promise.resolve([]),
+          activePrefs.notifyPromotions ? fetchSettings() : Promise.resolve(null),
           AsyncStorage.getItem(LAST_READ_NOTIFS_KEY).catch(() => '0'),
         ]);
         const lastRead = Number(lastReadRaw || 0);
         const timestamps: number[] = [];
 
-        if (activePrefs.notifyOrders && activeUser.phone) {
+        if (activeUser && activePrefs.notifyOrders && activeUser.phone) {
           orders
             .filter((o) => o.customer_phone === activeUser.phone)
             .forEach((o) => {
@@ -110,7 +117,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             });
         }
 
-        if (activePrefs.notifySupportReplies) {
+        if (activeUser && activePrefs.notifySupportReplies) {
           supports
             .filter(
               (s) =>
@@ -120,6 +127,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             )
             .forEach((s) => {
               timestamps.push(new Date(s.updatedAt || s.createdAt || Date.now()).getTime());
+            });
+        }
+
+        if (activePrefs.notifyPromotions) {
+          const now = Date.now();
+          if (settings && Number(settings.saleDiscount || 0) > 0) {
+            const today = new Date().getDate();
+            const days = String(settings.saleDays || '')
+              .split(',')
+              .map((d) => parseInt(d.trim(), 10))
+              .filter((n) => !Number.isNaN(n));
+            if (days.includes(today)) {
+              const startOfDay = new Date();
+              startOfDay.setHours(0, 0, 0, 0);
+              timestamps.push(startOfDay.getTime());
+            }
+          }
+          vouchers
+            .filter(
+              (v) =>
+                v.isActive !== false &&
+                Number(v.usedCount || 0) < Number(v.maxUsage || 9999) &&
+                (!v.expireDate || new Date(v.expireDate).getTime() >= now)
+            )
+            .forEach((v) => {
+              const createdTs = (v as { createdAt?: string }).createdAt
+                ? new Date((v as { createdAt?: string }).createdAt as string).getTime()
+                : 0;
+              if (createdTs > 0) timestamps.push(createdTs);
             });
         }
 
@@ -171,9 +207,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [storedUser, storedPrefsRaw] = await Promise.all([
+        await hydrateAuthToken();
+        const [storedUser, storedPrefsRaw, historyRaw] = await Promise.all([
           AsyncStorage.getItem(USER_STORAGE_KEY),
           AsyncStorage.getItem(PREFS_STORAGE_KEY).catch(() => null),
+          AsyncStorage.getItem(SEARCH_HISTORY_KEY).catch(() => null),
         ]);
         const parsedRaw = storedPrefsRaw ? (JSON.parse(storedPrefsRaw) as Partial<AppPreferences>) : {};
         const parsedPrefs: AppPreferences = {
@@ -182,6 +220,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           language: isValidLanguage(parsedRaw.language) ? parsedRaw.language : DEFAULT_LANGUAGE,
         };
         setPrefs(parsedPrefs);
+        if (parsedPrefs.saveSearchHistory && historyRaw) {
+          const parsedHistory = JSON.parse(historyRaw);
+          if (Array.isArray(parsedHistory)) {
+            setSearchHistory(parsedHistory.filter((x) => typeof x === 'string').slice(0, 8));
+          }
+        }
         const parsedUser = storedUser ? (JSON.parse(storedUser) as User) : null;
         setUser(parsedUser);
         await loadUserCollections(parsedUser, parsedPrefs);
@@ -198,12 +242,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next = { ...prefs, ...patch };
       setPrefs(next);
       await AsyncStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-      if ('notifyOrders' in patch || 'notifySupportReplies' in patch) {
+      if ('notifyOrders' in patch || 'notifySupportReplies' in patch || 'notifyPromotions' in patch) {
         computeUnreadForUser(user, next);
+      }
+      if (patch.saveSearchHistory === false) {
+        setSearchHistory([]);
+        await AsyncStorage.removeItem(SEARCH_HISTORY_KEY).catch(() => {});
       }
     },
     [computeUnreadForUser, prefs, user]
   );
+
+  const recordSearchTerm = useCallback(
+    async (term: string) => {
+      const cleaned = term.trim();
+      if (!cleaned || cleaned.length < 2 || !prefs.saveSearchHistory) return;
+      setSearchHistory((prev) => {
+        const next = [cleaned, ...prev.filter((item) => item.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
+        AsyncStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(next)).catch(() => {});
+        return next;
+      });
+    },
+    [prefs.saveSearchHistory]
+  );
+
+  const clearSearchHistory = useCallback(async () => {
+    setSearchHistory([]);
+    await AsyncStorage.removeItem(SEARCH_HISTORY_KEY).catch(() => {});
+  }, []);
 
   const clearDeviceCache = useCallback(async () => {
     await clearCatalogCaches();
@@ -344,7 +410,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     setUser(null);
-    await AsyncStorage.removeItem(USER_STORAGE_KEY);
+    await Promise.all([
+      AsyncStorage.removeItem(USER_STORAGE_KEY),
+      clearAuthToken(),
+    ]).catch(() => {});
     await loadUserCollections(null);
   }, [loadUserCollections]);
 
@@ -371,10 +440,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isOffline,
         isHydrated,
         prefs,
+        searchHistory,
         totalCartItems,
         cartSubtotal,
         updatePrefs,
         clearDeviceCache,
+        recordSearchTerm,
+        clearSearchHistory,
         addToCart,
         updateCartQty,
         removeFromCart,

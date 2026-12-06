@@ -8,6 +8,7 @@ import NotifBadge from '@/app/components/NotifBadge';
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import FloatingActions from '@/app/components/FloatingActions';
+import { withAuthHeaders } from '../lib/clientAuth';
 
 export default function CartPage() {
   const router = useRouter();
@@ -25,6 +26,23 @@ export default function CartPage() {
   const [isSubmitting, setIsSubmitting] = useState(false); 
   const [paymentMethod, setPaymentMethod] = useState('cod'); 
   const [user, setUser] = useState<any>(null);
+  const [qrZoomModal, setQrZoomModal] = useState(false);
+  const [qrOrderModal, setQrOrderModal] = useState<{
+    orderCode: string;
+    amount: number;
+    memo: string;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<'amount' | 'memo' | null>(null);
+
+  const copyTransferText = async (text: string, field: 'amount' | 'memo') => {
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
   
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
 
@@ -277,33 +295,19 @@ export default function CartPage() {
     };
     
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch('/api/orders', withAuthHeaders({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newOrder)
-      });
+        body: JSON.stringify({
+          ...newOrder,
+          voucherCode: appliedVoucher?.code || undefined,
+        }),
+      }));
 
       if (res.ok) {
-        for (const item of purchasedItems) {
-          const remainingQty = Number(item.quantity || item.maxQty) - Number(item.cartQty);
-          await fetch(`/api/products?id=${item._id || item.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-              quantity: remainingQty > 0 ? remainingQty : 0, 
-              sold: (Number(item.sold) || 0) + Number(item.cartQty) 
-            })
-          });
-        }
+        const createdOrder = await res.json().catch(() => ({}));
 
-        // ĐÃ THÊM: XÓA VOUCHER KHỎI VÍ VÀ ĐƯA VÀO DANH SÁCH "ĐÃ SỬ DỤNG"
         if (appliedVoucher) {
-          await fetch(`/api/vouchers?id=${appliedVoucher._id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ usedCount: Number(appliedVoucher.usedCount) + 1 })
-          }).catch(e => console.log("Lỗi cập nhật voucher:", e));
-
           const newUsedList = [...usedVouchersList, appliedVoucher.code];
           localStorage.setItem(`camera_bn_used_vouchers_${user.username}`, JSON.stringify(newUsedList));
 
@@ -313,31 +317,34 @@ export default function CartPage() {
           localStorage.setItem(`camera_bn_my_vouchers_${user.username}`, JSON.stringify(updatedSavedList));
         }
 
-        // ==========================================
-        // XỬ LÝ XÓA CÁC SẢN PHẨM ĐÃ MUA KHỎI GIỎ HÀNG (ĐỒNG BỘ LOCAL & MONGODB)
-        // ==========================================
         const purchasedIds = purchasedItems.map((item: any) => String(item._id || item.id));
         const remainingCart = cartItems.filter((item: any) => !purchasedIds.includes(String(item._id || item.id)));
 
         if (user && user.username) {
-          // 1. Cập nhật localStorage ngay lập tức
           localStorage.setItem(`camera_bn_cart_${user.username}`, JSON.stringify(remainingCart));
 
-          // 2. Cập nhật lên MongoDB và CHỜ (AWAIT) hoàn tất
-          await fetch('/api/cart', {
+          await fetch('/api/cart', withAuthHeaders({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username: user.username, cart: remainingCart })
-          }).catch(err => console.log("Lỗi đồng bộ giỏ hàng sau khi đặt:", err));
+          })).catch(err => console.log("Lỗi đồng bộ giỏ hàng sau khi đặt:", err));
         }
 
-        // 3. Cập nhật state CartContext
         if (removePurchasedItems) {
           removePurchasedItems(purchasedIds);
         }
 
-        alert("🎉 Đặt hàng thành công! Hệ thống đã ghi nhận đơn hàng.");
-        router.push('/profile'); 
+        const shortCode = String(createdOrder?._id || createdOrder?.id || 'CIOS').slice(-6).toUpperCase();
+        if (paymentMethod === 'qr') {
+          setQrOrderModal({
+            orderCode: shortCode,
+            amount: finalTotal,
+            memo: `CIOS ${shortCode} ${phone.trim()}`,
+          });
+        } else {
+          alert("🎉 Đặt hàng thành công! Hệ thống đã ghi nhận đơn hàng.");
+          router.push('/profile');
+        }
       } else {
         alert("Có lỗi xảy ra khi lưu đơn hàng vào hệ thống.");
       }
@@ -674,18 +681,49 @@ export default function CartPage() {
                     </div>
                     
                     {paymentMethod === 'qr' && (
-                      <div style={{ marginTop: '15px', background: '#f8fafc', border: '1px dashed #3b82f6', borderRadius: '8px', padding: '20px', textAlign: 'center' }}>
-                        <p style={{ fontSize: '13px', color: '#334155', fontWeight: '600', marginBottom: '15px' }}>Quét mã QR bên dưới bằng ứng dụng Ngân hàng hoặc Ví điện tử của bạn để thanh toán:</p>
-                        <div style={{ width: '220px', height: '220px', margin: '0 auto', background: 'white', borderRadius: '12px', boxShadow: '0 4px 10px rgba(0,0,0,0.1)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px' }}>
+                      <div style={{ marginTop: '15px', background: '#f8fafc', border: '1.5px dashed #0284c7', borderRadius: '12px', padding: '18px', textAlign: 'center' }}>
+                        <p style={{ fontSize: '13px', color: '#0c4a6e', fontWeight: '700', marginBottom: '12px' }}>
+                          Quét mã VietQR / MoMo / Napas 247 bằng app Ngân hàng:
+                        </p>
+                        <div
+                          onClick={() => setQrZoomModal(true)}
+                          title="Nhấn để phóng to mã QR"
+                          style={{ width: '220px', height: '220px', margin: '0 auto', background: 'white', borderRadius: '12px', boxShadow: '0 6px 16px rgba(2,132,199,0.14)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px', cursor: 'zoom-in', border: '1px solid #bae6fd' }}
+                        >
                           <img 
                             src="/uploads/qrck.jpg" 
-                            alt="Mã QR Thanh Toán" 
+                            alt="Mã QR Thanh Toán CIOs Camera" 
                             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                             onError={(e) => { e.currentTarget.src = "https://placehold.co/200x200?text=Ma+QR+Loi" }}
                           />
                         </div>
-                        <div style={{ marginTop: '15px', fontSize: '12px', color: '#ef4444', fontStyle: 'italic' }}>
-                          * Vui lòng nhập nội dung chuyển khoản là: <strong>SĐT của bạn</strong>
+                        <div style={{ marginTop: '12px', background: '#ffffff', border: '1px solid #bae6fd', borderRadius: '10px', padding: '10px 12px', textAlign: 'left', fontSize: '13px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                            <span style={{ color: '#475569' }}>Số tiền chuyển:</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <strong style={{ color: '#e11d48', fontSize: '14px' }}>{finalTotal.toLocaleString('vi-VN')} đ</strong>
+                              <button type="button" onClick={() => copyTransferText(String(finalTotal), 'amount')} style={{ background: '#e0f2fe', color: '#0284c7', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>
+                                {copiedField === 'amount' ? 'Đã chép' : 'Sao chép'}
+                              </button>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ color: '#475569' }}>Nội dung CK:</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <strong style={{ color: '#0369a1' }}>{`CIOS ${phone.trim() || 'SDT'}`}</strong>
+                              <button type="button" onClick={() => copyTransferText(`CIOS ${phone.trim() || 'SDT'}`, 'memo')} style={{ background: '#e0f2fe', color: '#0284c7', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>
+                                {copiedField === 'memo' ? 'Đã chép' : 'Sao chép'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                          <button type="button" onClick={() => setQrZoomModal(true)} style={{ background: '#ffffff', border: '1px solid #bae6fd', color: '#0369a1', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
+                            <i className="fas fa-search-plus"></i> Phóng to QR
+                          </button>
+                          <a href="/uploads/qrck.jpg" download="CIOs-Camera-QR.jpg" style={{ background: '#0284c7', color: 'white', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: '700', textDecoration: 'none' }}>
+                            <i className="fas fa-download"></i> Tải mã QR
+                          </a>
                         </div>
                       </div>
                     )}
@@ -779,6 +817,67 @@ export default function CartPage() {
           </div>
         )}
       </main>
+
+      {/* MODAL PHÓNG TO MÃ QR */}
+      {qrZoomModal && (
+        <div className="voucher-modal-overlay" onClick={() => setQrZoomModal(false)}>
+          <div className="voucher-modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '400px', padding: '24px', textAlign: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ margin: 0, color: '#0c4a6e', fontSize: '17px', fontWeight: '800' }}>Quét mã QR Thanh Toán</h3>
+              <button type="button" onClick={() => setQrZoomModal(false)} style={{ background: 'none', border: 'none', fontSize: '24px', color: '#64748b', cursor: 'pointer' }}>&times;</button>
+            </div>
+            <img src="/uploads/qrck.jpg" alt="QR CIOs Camera" style={{ width: '100%', maxWidth: '300px', margin: '0 auto', borderRadius: '12px', border: '1px solid #bae6fd' }} />
+            <div style={{ marginTop: '12px', fontSize: '14px', fontWeight: '800', color: '#e11d48' }}>
+              {finalTotal.toLocaleString('vi-VN')} đ • {`CIOS ${phone.trim() || 'SDT'}`}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL XÁC NHẬN ĐƠN HÀNG & QR CHUYỂN KHOẢN */}
+      {qrOrderModal && (
+        <div className="voucher-modal-overlay">
+          <div className="voucher-modal-content" style={{ maxWidth: '440px', padding: '24px', textAlign: 'center' }}>
+            <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px', fontSize: '24px' }}>
+              <i className="fas fa-check"></i>
+            </div>
+            <h3 style={{ margin: 0, color: '#0c4a6e', fontSize: '19px', fontWeight: '900' }}>Đặt hàng thành công (#{qrOrderModal.orderCode})</h3>
+            <p style={{ color: '#475569', fontSize: '13.5px', margin: '8px 0 14px' }}>
+              Quét mã QR dưới đây để hoàn tất thanh toán cho đơn hàng của bạn:
+            </p>
+            <img src="/uploads/qrck.jpg" alt="QR Thanh Toán" style={{ width: '220px', height: '220px', objectFit: 'contain', margin: '0 auto', borderRadius: '12px', border: '1px solid #bae6fd', background: '#fff', padding: '8px' }} />
+            <div style={{ marginTop: '12px', background: '#f8fafc', border: '1px solid #bae6fd', borderRadius: '10px', padding: '12px', textAlign: 'left', fontSize: '13px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <span style={{ color: '#475569' }}>Số tiền:</span>
+                <button type="button" onClick={() => copyTransferText(String(qrOrderModal.amount), 'amount')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#e11d48', fontWeight: '800' }}>
+                  {qrOrderModal.amount.toLocaleString('vi-VN')} đ ({copiedField === 'amount' ? 'Đã chép' : 'Sao chép'})
+                </button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: '#475569' }}>Nội dung CK:</span>
+                <button type="button" onClick={() => copyTransferText(qrOrderModal.memo, 'memo')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0369a1', fontWeight: '800' }}>
+                  {qrOrderModal.memo} ({copiedField === 'memo' ? 'Đã chép' : 'Sao chép'})
+                </button>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+              <a href="/uploads/qrck.jpg" download={`CIOs-QR-${qrOrderModal.orderCode}.jpg`} style={{ flex: 1, padding: '11px', borderRadius: '8px', border: '1px solid #0284c7', color: '#0284c7', fontWeight: '700', textDecoration: 'none', fontSize: '13px' }}>
+                Tải mã QR
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setQrOrderModal(null);
+                  router.push('/profile');
+                }}
+                style={{ flex: 1.4, padding: '11px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: '#fff', fontWeight: '800', cursor: 'pointer', fontSize: '13px' }}
+              >
+                Đã chuyển khoản • Xem đơn
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* FLOATING BUTTONS */}
       <FloatingActions />

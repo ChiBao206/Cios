@@ -7,6 +7,7 @@ import {
   Modal,
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -30,8 +31,10 @@ import {
   formatCurrency,
   getProductImage,
   getProductKey,
+  resolveImageUrl,
   validateVoucher,
 } from '../services/api';
+import { getLabels } from '../i18n/translations';
 import OfflineNotice from '../components/OfflineNotice';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -53,7 +56,11 @@ export default function CartScreen() {
     markVoucherUsed,
     refreshUnreadCount,
     isOffline,
+    prefs,
   } = useApp();
+  const labels = getLabels(prefs.language);
+  const t = labels.cart;
+  const qrImageUrl = resolveImageUrl('/uploads/qrck.jpg');
 
   const [name, setName] = useState(user?.username || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -83,6 +90,12 @@ export default function CartScreen() {
   });
   const [applyingVoucher, setApplyingVoucher] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showQrZoom, setShowQrZoom] = useState(false);
+  const [qrOrderModal, setQrOrderModal] = useState<{
+    orderCode: string;
+    amount: number;
+    memo: string;
+  } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -222,13 +235,14 @@ export default function CartScreen() {
 
     setSubmitting(true);
     try {
-      await createOrder({
+      const created = await createOrder({
         user_id: String(user._id || user.id || ''),
         email: user.email,
         customer_name: name.trim(),
         customer_phone: phone.trim(),
         shipping_address: `${fullAddress} (${paymentMethod})`,
         payment_method: paymentMethod,
+        voucherCode: appliedVoucher?.code || undefined,
         subtotal: cartSubtotal,
         discount: totalDiscount,
         shipping_fee: shippingFee,
@@ -246,13 +260,26 @@ export default function CartScreen() {
       if (appliedVoucher) {
         markVoucherUsed(appliedVoucher.code);
       }
+      const orderShortCode = String(created?._id || created?.id || 'CIOS').slice(-6).toUpperCase();
+      const paidAmount = totalMoney;
+      const transferMemo = `CIOS ${orderShortCode} ${phone.trim()}`;
+
       clearCart();
       setAppliedVoucher(null);
       setVoucherCode('');
       refreshUnreadCount();
-      Alert.alert('Đặt hàng thành công', 'Đơn hàng đã được ghi nhận và gửi xác nhận qua Email!', [
-        { text: 'Xem đơn hàng', onPress: () => navigation.navigate('MainTabs', { screen: 'ProfileTab' }) },
-      ]);
+
+      if (paymentMethod === 'Chuyển khoản QR') {
+        setQrOrderModal({
+          orderCode: orderShortCode,
+          amount: paidAmount,
+          memo: transferMemo,
+        });
+      } else {
+        Alert.alert('Đặt hàng thành công', 'Đơn hàng đã được ghi nhận và gửi xác nhận qua Email!', [
+          { text: 'Xem đơn hàng', onPress: () => navigation.navigate('MainTabs', { screen: 'ProfileTab' }) },
+        ]);
+      }
     } catch (err) {
       Alert.alert('Thông báo', err instanceof Error ? err.message : 'Đặt hàng thất bại.');
     } finally {
@@ -265,7 +292,9 @@ export default function CartScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Giỏ hàng ({cart.length})</Text>
+        <Text style={styles.headerTitle}>
+          {t.headerTitle} ({cart.length})
+        </Text>
       </View>
 
       <OfflineNotice />
@@ -273,13 +302,13 @@ export default function CartScreen() {
       {cart.length === 0 ? (
         <View style={styles.emptyBox}>
           <Ionicons name="cart-outline" size={64} color="#94a3b8" />
-          <Text style={styles.emptyTitle}>Giỏ hàng đang trống</Text>
-          <Text style={styles.emptySub}>Hãy chọn cho mình camera hoặc thiết bị an ninh phù hợp nhé.</Text>
+          <Text style={styles.emptyTitle}>{t.emptyTitle}</Text>
+          <Text style={styles.emptySub}>{t.emptySub}</Text>
           <TouchableOpacity
             onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
             style={styles.shopBtn}
           >
-            <Text style={styles.shopBtnText}>Khám phá sản phẩm</Text>
+            <Text style={styles.shopBtnText}>{t.shopBtn}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -407,7 +436,7 @@ export default function CartScreen() {
                 style={styles.input}
               />
 
-              <Text style={styles.subLabel}>Phương thức thanh toán</Text>
+              <Text style={styles.subLabel}>{t.paymentMethod}</Text>
               <View style={styles.payRow}>
                 {(['COD', 'Chuyển khoản QR'] as const).map((method) => (
                   <TouchableOpacity
@@ -416,17 +445,59 @@ export default function CartScreen() {
                     style={[styles.payChip, paymentMethod === method && styles.payChipActive]}
                   >
                     <Text style={[styles.payChipText, paymentMethod === method && styles.payChipTextActive]}>
-                      {method === 'COD' ? 'Thanh toán khi nhận (COD)' : 'Chuyển khoản QR'}
+                      {method === 'COD' ? t.codLabel : t.qrLabel}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {paymentMethod === 'Chuyển khoản QR' && (
+                <View style={styles.qrCard}>
+                  <Text style={styles.qrScanTitle}>{t.qrScanTitle}</Text>
+                  <TouchableOpacity
+                    onPress={() => setShowQrZoom(true)}
+                    activeOpacity={0.85}
+                    style={styles.qrImgWrap}
+                  >
+                    <Image
+                      source={{ uri: qrImageUrl }}
+                      style={styles.qrImg}
+                      contentFit="contain"
+                      cachePolicy="memory-disk"
+                    />
+                    <Text style={styles.qrZoomHint}>🔍 {t.qrTapZoom}</Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.qrMetaBox}>
+                    <View style={styles.qrMetaRow}>
+                      <Text style={styles.qrMetaLabel}>{t.qrAmountLabel}:</Text>
+                      <Text style={styles.qrMetaMoney}>{formatCurrency(totalMoney)}</Text>
+                    </View>
+                    <View style={styles.qrMetaRow}>
+                      <Text style={styles.qrMetaLabel}>{t.qrMemoLabel}:</Text>
+                      <Text style={styles.qrMetaMemo}>{`CIOS ${phone.trim() || 'SDT'}`}</Text>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() =>
+                      Share.share({
+                        message: `Chuyển khoản CIOs Camera\nSố tiền: ${formatCurrency(totalMoney)}\nNội dung: CIOS ${phone.trim() || 'SDT'}\nQR: ${qrImageUrl}`,
+                      }).catch(() => {})
+                    }
+                    style={styles.qrShareBtn}
+                  >
+                    <Ionicons name="share-social-outline" size={16} color="#0284c7" />
+                    <Text style={styles.qrShareText}>{t.qrShareBtn}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
 
             {/* Summary */}
             <View style={styles.card}>
               <View style={styles.sumRow}>
-                <Text style={styles.sumLabel}>Tạm tính</Text>
+                <Text style={styles.sumLabel}>{t.subtotal}</Text>
                 <Text style={styles.sumVal}>{formatCurrency(cartSubtotal)}</Text>
               </View>
               {saleDiscountAmount > 0 && (
@@ -442,11 +513,11 @@ export default function CartScreen() {
                 </View>
               )}
               <View style={styles.sumRow}>
-                <Text style={styles.sumLabel}>Phí vận chuyển</Text>
+                <Text style={styles.sumLabel}>{t.shippingFee}</Text>
                 <Text style={styles.sumVal}>{formatCurrency(shippingFee)}</Text>
               </View>
               <View style={[styles.sumRow, styles.totalRow]}>
-                <Text style={styles.totalLabel}>Tổng thanh toán</Text>
+                <Text style={styles.totalLabel}>{t.totalLabel}</Text>
                 <Text style={styles.totalVal}>{formatCurrency(totalMoney)}</Text>
               </View>
 
@@ -458,7 +529,7 @@ export default function CartScreen() {
                 {submitting ? (
                   <ActivityIndicator color="#ffffff" />
                 ) : (
-                  <Text style={styles.checkoutText}>ĐẶT HÀNG NGAY</Text>
+                  <Text style={styles.checkoutText}>{t.placeOrderBtn}</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -543,6 +614,77 @@ export default function CartScreen() {
                 </TouchableOpacity>
               )}
             />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Fullscreen QR Zoom Modal */}
+      <Modal visible={showQrZoom} transparent animationType="fade" onRequestClose={() => setShowQrZoom(false)}>
+        <View style={styles.qrBackdrop}>
+          <View style={styles.qrModalCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.modalTitle}>{t.qrLabel}</Text>
+              <TouchableOpacity onPress={() => setShowQrZoom(false)}>
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            <Image source={{ uri: qrImageUrl }} style={styles.qrBigImg} contentFit="contain" cachePolicy="memory-disk" />
+            <Text style={styles.qrBigMoney}>
+              {formatCurrency(totalMoney)} • {`CIOS ${phone.trim() || 'SDT'}`}
+            </Text>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Order Confirmation + QR Transfer Receipt Modal */}
+      <Modal
+        visible={Boolean(qrOrderModal)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrOrderModal(null)}
+      >
+        <View style={styles.qrBackdrop}>
+          <View style={styles.qrModalCard}>
+            <View style={styles.qrSuccessCircle}>
+              <Ionicons name="checkmark-done" size={28} color="#059669" />
+            </View>
+            <Text style={[styles.modalTitle, { textAlign: 'center' }]}>
+              {t.qrSuccessTitle} #{qrOrderModal?.orderCode}
+            </Text>
+            <Text style={styles.qrSuccessDesc}>{t.qrSuccessDesc}</Text>
+            <Image source={{ uri: qrImageUrl }} style={styles.qrBigImg} contentFit="contain" cachePolicy="memory-disk" />
+            <View style={styles.qrMetaBox}>
+              <View style={styles.qrMetaRow}>
+                <Text style={styles.qrMetaLabel}>{t.qrAmountLabel}:</Text>
+                <Text style={styles.qrMetaMoney}>{formatCurrency(qrOrderModal?.amount || 0)}</Text>
+              </View>
+              <View style={styles.qrMetaRow}>
+                <Text style={styles.qrMetaLabel}>{t.qrMemoLabel}:</Text>
+                <Text style={styles.qrMetaMemo}>{qrOrderModal?.memo}</Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() =>
+                  Share.share({
+                    message: `Đơn #${qrOrderModal?.orderCode} - Số tiền: ${formatCurrency(qrOrderModal?.amount || 0)} - Nội dung: ${qrOrderModal?.memo} - QR: ${qrImageUrl}`,
+                  }).catch(() => {})
+                }
+                style={[styles.qrShareBtn, { flex: 1 }]}
+              >
+                <Ionicons name="share-social-outline" size={16} color="#0284c7" />
+                <Text style={styles.qrShareText}>{labels.common.change === 'Change' ? 'Share' : 'Chia sẻ'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setQrOrderModal(null);
+                  navigation.navigate('MainTabs', { screen: 'ProfileTab' });
+                }}
+                style={[styles.checkoutBtn, { flex: 1.5, marginTop: 0, paddingVertical: 11 }]}
+              >
+                <Text style={[styles.checkoutText, { fontSize: 13 }]}>{t.qrDoneBtn}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -698,4 +840,80 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 16, fontWeight: '800', color: '#0c4a6e' },
   pickerItem: { paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
   pickerItemText: { fontSize: 15, color: '#0f172a' },
+  qrCard: {
+    marginTop: 6,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#0284c7',
+    borderRadius: 14,
+    padding: 14,
+    alignItems: 'center',
+    gap: 10,
+  },
+  qrScanTitle: { fontSize: 13, fontWeight: '700', color: '#0c4a6e', textAlign: 'center' },
+  qrImgWrap: {
+    backgroundColor: '#ffffff',
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    alignItems: 'center',
+    gap: 6,
+  },
+  qrImg: { width: 190, height: 190 },
+  qrZoomHint: { fontSize: 11.5, color: '#0284c7', fontWeight: '700' },
+  qrMetaBox: {
+    width: '100%',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    borderRadius: 10,
+    padding: 10,
+    gap: 6,
+  },
+  qrMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  qrMetaLabel: { fontSize: 12.5, color: '#475569' },
+  qrMetaMoney: { fontSize: 14, fontWeight: '900', color: '#e11d48' },
+  qrMetaMemo: { fontSize: 13, fontWeight: '800', color: '#0369a1' },
+  qrShareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    backgroundColor: '#f0f9ff',
+  },
+  qrShareText: { fontSize: 12.5, fontWeight: '700', color: '#0284c7' },
+  qrBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  qrModalCard: {
+    width: '100%',
+    maxWidth: 390,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+  },
+  qrBigImg: { width: 250, height: 250, alignSelf: 'center', borderRadius: 12 },
+  qrBigMoney: { textAlign: 'center', fontSize: 14, fontWeight: '800', color: '#e11d48' },
+  qrSuccessCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#dcfce7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  qrSuccessDesc: { fontSize: 13, color: '#475569', textAlign: 'center', lineHeight: 19 },
 });

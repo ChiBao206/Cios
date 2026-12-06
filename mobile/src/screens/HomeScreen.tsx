@@ -38,12 +38,14 @@ import type { RootStackParamList } from '../navigation/types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
-const PRICE_RANGES = [
-  { key: 'all', label: 'Tất cả giá' },
-  { key: 'under1m', label: 'Dưới 1 triệu' },
-  { key: '1to3m', label: '1 - 3 triệu' },
-  { key: 'over3m', label: 'Trên 3 triệu' },
+const SORT_OPTIONS = [
+  { key: 'default', labelKey: 'sortDefault' as const },
+  { key: 'best_selling', labelKey: 'sortBest' as const },
+  { key: 'price_asc', labelKey: 'sortPriceAsc' as const },
+  { key: 'price_desc', labelKey: 'sortPriceDesc' as const },
 ] as const;
+
+type SortKey = (typeof SORT_OPTIONS)[number]['key'];
 
 function filterActiveVouchers(list: VoucherInfo[]): VoucherInfo[] {
   const now = new Date();
@@ -60,6 +62,11 @@ interface HomeListHeaderProps {
   saleDiscount?: number;
   searchText: string;
   onChangeSearch: (text: string) => void;
+  onSubmitSearch: () => void;
+  showHistory: boolean;
+  searchHistory: string[];
+  onPickHistory: (term: string) => void;
+  onClearHistory: () => void;
   vouchers: VoucherInfo[];
   savedVoucherCodes: string[];
   onSaveVoucher: (code: string) => void;
@@ -70,6 +77,8 @@ interface HomeListHeaderProps {
   onSelectCat: (key: string) => void;
   priceRange: string;
   onSelectPriceRange: (key: string) => void;
+  sortBy: SortKey;
+  onSelectSort: (key: SortKey) => void;
   filteredCount: number;
   onGoContact: () => void;
   onGoProjects: () => void;
@@ -81,6 +90,11 @@ const HomeListHeader = memo(function HomeListHeader({
   saleDiscount,
   searchText,
   onChangeSearch,
+  onSubmitSearch,
+  showHistory,
+  searchHistory,
+  onPickHistory,
+  onClearHistory,
   vouchers,
   savedVoucherCodes,
   onSaveVoucher,
@@ -91,6 +105,8 @@ const HomeListHeader = memo(function HomeListHeader({
   onSelectCat,
   priceRange,
   onSelectPriceRange,
+  sortBy,
+  onSelectSort,
   filteredCount,
   onGoContact,
   onGoProjects,
@@ -132,6 +148,7 @@ const HomeListHeader = memo(function HomeListHeader({
         <TextInput
           value={searchText}
           onChangeText={onChangeSearch}
+          onSubmitEditing={onSubmitSearch}
           placeholder={homeLabels.searchPlaceholder}
           placeholderTextColor="#94a3b8"
           style={styles.searchInput}
@@ -144,9 +161,33 @@ const HomeListHeader = memo(function HomeListHeader({
         )}
       </View>
 
+      {showHistory && searchHistory.length > 0 && (
+        <View style={styles.historyBlock}>
+          <View style={styles.historyHeader}>
+            <Text style={styles.historyLabel}>
+              <Ionicons name="time-outline" size={13} color="#64748b" /> {homeLabels.recentSearches}
+            </Text>
+            <TouchableOpacity onPress={onClearHistory}>
+              <Text style={styles.historyClear}>{homeLabels.clearHistory}</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+            {searchHistory.map((term) => (
+              <TouchableOpacity
+                key={term}
+                onPress={() => onPickHistory(term)}
+                style={styles.historyChip}
+              >
+                <Text style={styles.historyChipText}>{term}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
       {vouchers.length > 0 && (
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionLabel}>Kho Voucher Giảm Giá</Text>
+          <Text style={styles.sectionLabel}>{homeLabels.voucherWarehouse}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
             {vouchers.map((v) => {
               const saved = savedVoucherCodes.includes(v.code.toUpperCase());
@@ -157,14 +198,16 @@ const HomeListHeader = memo(function HomeListHeader({
                     <Text style={styles.voucherCode}>{v.code}</Text>
                   </View>
                   <Text style={styles.voucherDesc}>
-                    Giảm {v.discountPercent || 0}% (Đơn từ {formatCurrency(v.minOrderValue || 0)})
+                    -{v.discountPercent || 0}% ({formatCurrency(v.minOrderValue || 0)}+)
                   </Text>
                   <TouchableOpacity
                     disabled={saved}
                     onPress={() => onSaveVoucher(v.code)}
                     style={[styles.voucherSaveBtn, saved && styles.voucherSavedBtn]}
                   >
-                    <Text style={styles.voucherSaveText}>{saved ? 'Đã lưu' : 'Lưu mã'}</Text>
+                    <Text style={styles.voucherSaveText}>
+                      {saved ? homeLabels.savedCode : homeLabels.saveCode}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               );
@@ -193,7 +236,9 @@ const HomeListHeader = memo(function HomeListHeader({
                   {item.name}
                 </Text>
                 <Text style={styles.hotPrice}>{formatCurrency(item.price)}</Text>
-                <Text style={styles.hotSold}>Đã bán {item.sold || 0}</Text>
+                <Text style={styles.hotSold}>
+                  {homeLabels.soldPrefix} {item.sold || 0}
+                </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -206,7 +251,9 @@ const HomeListHeader = memo(function HomeListHeader({
           onPress={() => onSelectCat('all')}
           style={[styles.chip, selectedCat === 'all' && styles.chipActive]}
         >
-          <Text style={[styles.chipText, selectedCat === 'all' && styles.chipTextActive]}>Tất cả</Text>
+          <Text style={[styles.chipText, selectedCat === 'all' && styles.chipTextActive]}>
+            {homeLabels.catAll}
+          </Text>
         </TouchableOpacity>
         {categories.map((cat) => {
           const catKey = String(cat.id || cat._id || cat.name);
@@ -224,7 +271,12 @@ const HomeListHeader = memo(function HomeListHeader({
       </ScrollView>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-        {PRICE_RANGES.map((range) => {
+        {[
+          { key: 'all', label: homeLabels.priceAll },
+          { key: 'under1m', label: homeLabels.priceUnder1m },
+          { key: '1to3m', label: homeLabels.price1to3m },
+          { key: 'over3m', label: homeLabels.priceOver3m },
+        ].map((range) => {
           const active = priceRange === range.key;
           return (
             <TouchableOpacity
@@ -233,6 +285,36 @@ const HomeListHeader = memo(function HomeListHeader({
               style={[styles.priceChip, active && styles.priceChipActive]}
             >
               <Text style={[styles.priceChipText, active && styles.priceChipTextActive]}>{range.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+        {SORT_OPTIONS.map((opt) => {
+          const active = sortBy === opt.key;
+          return (
+            <TouchableOpacity
+              key={opt.key}
+              onPress={() => onSelectSort(opt.key)}
+              style={[styles.sortChip, active && styles.sortChipActive]}
+            >
+              <Ionicons
+                name={
+                  opt.key === 'best_selling'
+                    ? 'flame-outline'
+                    : opt.key === 'price_asc'
+                      ? 'arrow-up-outline'
+                      : opt.key === 'price_desc'
+                        ? 'arrow-down-outline'
+                        : 'apps-outline'
+                }
+                size={13}
+                color={active ? '#ffffff' : '#0369a1'}
+              />
+              <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                {homeLabels[opt.labelKey]}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -257,6 +339,9 @@ export default function HomeScreen() {
     savedVoucherCodes,
     saveVoucherCode,
     prefs,
+    searchHistory,
+    recordSearchTerm,
+    clearSearchHistory,
   } = useApp();
   const { availableUpdate } = useAppUpdate();
   const homeLabels = useMemo(() => getLabels(prefs.language).home, [prefs.language]);
@@ -270,6 +355,7 @@ export default function HomeScreen() {
   const [searchText, setSearchText] = useState('');
   const [selectedCat, setSelectedCat] = useState<string>('all');
   const [priceRange, setPriceRange] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortKey>('default');
 
   const isAdmin =
     Boolean(user) &&
@@ -333,7 +419,7 @@ export default function HomeScreen() {
 
   const filteredProducts = useMemo(() => {
     const query = searchText.trim().toLowerCase();
-    return products.filter((item) => {
+    const list = products.filter((item) => {
       if (query) {
         const hay = `${item.name || ''} ${item.description || ''} ${item.category || ''}`.toLowerCase();
         if (!hay.includes(query)) return false;
@@ -352,7 +438,31 @@ export default function HomeScreen() {
       if (priceRange === 'over3m' && price <= 3000000) return false;
       return true;
     });
-  }, [products, categories, searchText, selectedCat, priceRange]);
+    if (sortBy === 'best_selling') {
+      return [...list].sort((a, b) => Number(b.sold || 0) - Number(a.sold || 0));
+    }
+    if (sortBy === 'price_asc') {
+      return [...list].sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+    }
+    if (sortBy === 'price_desc') {
+      return [...list].sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+    }
+    return list;
+  }, [products, categories, searchText, selectedCat, priceRange, sortBy]);
+
+  const handleSubmitSearch = useCallback(() => {
+    if (searchText.trim()) {
+      recordSearchTerm(searchText);
+    }
+  }, [searchText, recordSearchTerm]);
+
+  const handlePickHistory = useCallback(
+    (term: string) => {
+      setSearchText(term);
+      recordSearchTerm(term);
+    },
+    [recordSearchTerm]
+  );
 
   const handleAdd = useCallback(
     (product: Product) => {
@@ -364,9 +474,12 @@ export default function HomeScreen() {
 
   const handleOpenProduct = useCallback(
     (product: Product) => {
+      if (searchText.trim()) {
+        recordSearchTerm(searchText);
+      }
       navigation.navigate('ProductDetail', { product });
     },
-    [navigation]
+    [navigation, searchText, recordSearchTerm]
   );
 
   const handleSaveVoucher = useCallback(
@@ -475,6 +588,11 @@ export default function HomeScreen() {
               saleDiscount={settings.saleDiscount}
               searchText={searchText}
               onChangeSearch={setSearchText}
+              onSubmitSearch={handleSubmitSearch}
+              showHistory={prefs.saveSearchHistory}
+              searchHistory={searchHistory}
+              onPickHistory={handlePickHistory}
+              onClearHistory={clearSearchHistory}
               vouchers={vouchers}
               savedVoucherCodes={savedVoucherCodes}
               onSaveVoucher={handleSaveVoucher}
@@ -485,6 +603,8 @@ export default function HomeScreen() {
               onSelectCat={setSelectedCat}
               priceRange={priceRange}
               onSelectPriceRange={setPriceRange}
+              sortBy={sortBy}
+              onSelectSort={setSortBy}
               filteredCount={filteredProducts.length}
               onGoContact={handleGoContact}
               onGoProjects={handleGoProjects}
@@ -707,6 +827,38 @@ const styles = StyleSheet.create({
   priceChipActive: { backgroundColor: '#0c4a6e', borderColor: '#0c4a6e' },
   priceChipText: { fontSize: 12, fontWeight: '600', color: '#0369a1' },
   priceChipTextActive: { color: '#ffffff' },
+  sortChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    backgroundColor: '#ffffff',
+  },
+  sortChipActive: { backgroundColor: '#0284c7', borderColor: '#0284c7' },
+  sortChipText: { fontSize: 12, fontWeight: '700', color: '#0369a1' },
+  sortChipTextActive: { color: '#ffffff' },
+  historyBlock: { marginBottom: 8 },
+  historyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  historyLabel: { fontSize: 12, fontWeight: '700', color: '#64748b' },
+  historyClear: { fontSize: 12, fontWeight: '700', color: '#ef4444' },
+  historyChip: {
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  historyChipText: { fontSize: 12, color: '#334155', fontWeight: '600' },
   listHeader: { marginTop: 4, marginBottom: 10 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0c4a6e' },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },

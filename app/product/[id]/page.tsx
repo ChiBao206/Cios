@@ -8,6 +8,7 @@ import NotifBadge from '@/app/components/NotifBadge';
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import FloatingActions from '@/app/components/FloatingActions';
+import { clearWebAuthSession, withAuthHeaders } from '../../lib/clientAuth';
 import db from '@/db.json';
 
 // Helper xác định chính xác danh mục và loại sản phẩm
@@ -957,7 +958,7 @@ export default function ProductDetail() {
           try { setFavorites(JSON.parse(localFavs)); } catch(e) {}
         }
         if (parsed.username) {
-          fetch(`/api/favorites?username=${encodeURIComponent(parsed.username)}&t=${Date.now()}`)
+          fetch(`/api/favorites?username=${encodeURIComponent(parsed.username)}&t=${Date.now()}`, withAuthHeaders())
             .then(res => res.json())
             .then(data => {
               if (data && Array.isArray(data.favorites)) {
@@ -1079,8 +1080,8 @@ export default function ProductDetail() {
       .catch(() => {});
   }, [params?.id]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('currentUser'); 
+  const handleLogout = async () => {
+    await clearWebAuthSession();
     window.location.href = '/'; 
   };
 
@@ -1228,11 +1229,11 @@ export default function ProductDetail() {
 
     if (user.username) {
       try {
-        await fetch('/api/favorites', {
+        await fetch('/api/favorites', withAuthHeaders({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username: user.username, favorites: newFavs })
-        });
+        }));
       } catch (e) {
         console.error("Lỗi đồng bộ favorites:", e);
       }

@@ -23,6 +23,8 @@ yarn-error.*
 /lib/
 /models/
 /scripts/
+/docs/
+/tests/
 /.github/
 /db.json
 /capacitor.config.ts

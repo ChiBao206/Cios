@@ -8,6 +8,7 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import FloatingActions from '../components/FloatingActions';
 import { useCart } from '../context/CartContext';
+import { clearWebAuthSession, withAuthHeaders } from '../lib/clientAuth';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function ProfilePage() {
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotStep, setForgotStep] = useState(1); 
   const [forgotEmail, setForgotEmail] = useState('');
-  const [sentOtp, setSentOtp] = useState('');
+  const [otpChallengeToken, setOtpChallengeToken] = useState('');
   const [inputOtp, setInputOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -77,8 +78,8 @@ export default function ProfilePage() {
   const fetchOrders = async (phone: string) => {
     try {
       const timestamp = new Date().getTime();
-      const res = await fetch(`/api/orders?t=${timestamp}`);
-      const allOrders = await res.json();
+      const res = await fetch(`/api/orders?t=${timestamp}`, withAuthHeaders());
+      const allOrders = res.ok ? await res.json() : [];
       const myOrders = allOrders.filter((order: any) => order.customer_phone === phone);
       
       if(myOrders && myOrders.length > 0) {
@@ -129,7 +130,7 @@ export default function ProfilePage() {
 
   const fetchSupports = async (username: string, phone: string) => {
     try {
-      const res = await fetch('/api/supports');
+      const res = await fetch('/api/supports', withAuthHeaders());
       if (res.ok) {
         const allSupports = await res.json();
         const mySupports = allSupports.filter((s: any) => s.customer === username || s.phone === phone);
@@ -153,7 +154,7 @@ export default function ProfilePage() {
     }
 
     try {
-      const res = await fetch(`/api/favorites?username=${encodeURIComponent(username)}&t=${Date.now()}`);
+      const res = await fetch(`/api/favorites?username=${encodeURIComponent(username)}&t=${Date.now()}`, withAuthHeaders());
       if (res.ok) {
         const data = await res.json();
         if (data && Array.isArray(data.favorites)) {
@@ -162,11 +163,11 @@ export default function ProfilePage() {
             localStorage.setItem(userKey, JSON.stringify(data.favorites));
             localStorage.setItem('camera_bn_favs', JSON.stringify(data.favorites));
           } else if (loadedFavs.length > 0) {
-            fetch('/api/favorites', {
+            fetch('/api/favorites', withAuthHeaders({
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ username, favorites: loadedFavs })
-            }).catch(() => {});
+            })).catch(() => {});
           }
         }
       }
@@ -175,8 +176,8 @@ export default function ProfilePage() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('currentUser'); 
+  const handleLogout = async () => {
+    await clearWebAuthSession();
     window.location.href = '/'; 
   };
 
@@ -216,11 +217,11 @@ export default function ProfilePage() {
           
           if (user && (user._id || user.id)) {
             try {
-              const res = await fetch(`/api/users?id=${user._id || user.id}`, {
+              const res = await fetch(`/api/users?id=${user._id || user.id}`, withAuthHeaders({
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ avatar: base64String, image: base64String }) 
-              });
+              }));
               
               if (res.ok) {
                 const updatedUser = { ...user, avatar: base64String, image: base64String };
@@ -244,11 +245,11 @@ export default function ProfilePage() {
     setAvatar('');
     if (user && (user._id || user.id)) {
       try {
-        const res = await fetch(`/api/users?id=${user._id || user.id}`, {
+        const res = await fetch(`/api/users?id=${user._id || user.id}`, withAuthHeaders({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ avatar: '', image: '' }) 
-        });
+        }));
         
         if (res.ok) {
           const updatedUser = { ...user, avatar: '', image: '' };
@@ -263,11 +264,11 @@ export default function ProfilePage() {
   const handleCancelOrder = async (orderId: string) => {
     if(!window.confirm("Bạn có chắc chắn muốn hủy đơn hàng này?")) return;
     try {
-      const res = await fetch(`/api/orders?id=${orderId}`, {
+      const res = await fetch(`/api/orders?id=${orderId}`, withAuthHeaders({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'Đã hủy' }) 
-      });
+      }));
       if (res.ok) {
         setOrders(orders.map(o => o._id === orderId ? { ...o, status: 'Đã hủy' } : o));
         if (viewOrder && (viewOrder._id === orderId || viewOrder.id === orderId)) {
@@ -335,11 +336,11 @@ export default function ProfilePage() {
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch(`/api/users?id=${user._id || user.id}`, {
+      const res = await fetch(`/api/users?id=${user._id || user.id}`, withAuthHeaders({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(profileForm)
-      });
+      }));
       
       if (res.ok) {
         const updatedUser = { ...user, ...profileForm };
@@ -360,30 +361,20 @@ export default function ProfilePage() {
     if(passForm.new.length < 6) return alert("Mật khẩu phải dài hơn 6 ký tự!");
     
     try {
-      // 1. Kiểm tra mật khẩu cũ
-      const resCheck = await fetch('/api/users');
-      const users = await resCheck.json();
-      const currentUserData = users.find((u: any) => u._id === (user._id || user.id));
-
-      if (currentUserData.password !== passForm.old) {
-        return alert("Mật khẩu hiện tại không đúng!");
-      }
-
-      // 2. Cập nhật mật khẩu mới
-      const updateRes = await fetch(`/api/users?id=${user._id || user.id}`, {
-        method: 'PUT',
+      const res = await fetch('/api/auth/change-password', withAuthHeaders({
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: passForm.new })
-      });
-
-      if (updateRes.ok) {
-        alert("Đổi mật khẩu thành công!");
+        body: JSON.stringify({ oldPassword: passForm.old, newPassword: passForm.new }),
+      }));
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        alert('Đổi mật khẩu thành công!');
         setPassForm({ old: '', new: '', confirm: '' });
       } else {
-        alert("Có lỗi xảy ra khi lưu mật khẩu!");
+        alert(data?.message || 'Có lỗi xảy ra khi lưu mật khẩu!');
       }
-    } catch (error) {
-      alert("Lỗi kết nối máy chủ!");
+    } catch {
+      alert('Lỗi kết nối máy chủ!');
     }
   };
 
@@ -434,11 +425,11 @@ export default function ProfilePage() {
 
     if (user?.username) {
       try {
-        await fetch('/api/favorites', {
+        await fetch('/api/favorites', withAuthHeaders({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username: user.username, favorites: newFavs })
-        });
+        }));
       } catch (e) {
         console.error("Lỗi xóa yêu thích:", e);
       }
@@ -459,44 +450,49 @@ export default function ProfilePage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/users');
-      const users = await res.json();
-      const userExists = users.find((u: any) => u.email === forgotEmail.trim());
-
-      if (!userExists) {
-        setForgotError('Email này chưa được đăng ký trong hệ thống!');
-        setIsLoading(false);
-        return;
-      }
-
-      const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-      setSentOtp(otpCode);
-
-      const mailRes = await fetch('/api/send-otp', {
+      const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotEmail.trim(), otp: otpCode })
+        body: JSON.stringify({ action: 'send', email: forgotEmail.trim() }),
       });
-
-      if (mailRes.ok) {
-        setForgotStep(2); 
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.challengeToken) {
+        setOtpChallengeToken(data.challengeToken);
+        setForgotStep(2);
       } else {
-        setForgotError('Có lỗi xảy ra khi gửi email. Vui lòng kiểm tra lại cấu hình mail!');
+        setForgotError(data?.message || 'Không thể gửi email OTP lúc này!');
       }
-    } catch (err) {
+    } catch {
       setForgotError('Lỗi hệ thống. Vui lòng thử lại!');
     }
     setIsLoading(false);
   };
 
-  const handleVerifyOTP = (e: React.FormEvent) => {
+  const handleVerifyOTP = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotError('');
-    if (inputOtp.trim() !== sentOtp) {
-      setForgotError('Mã OTP không chính xác!');
-      return;
+    setIsLoading(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          email: forgotEmail.trim(),
+          otp: inputOtp.trim(),
+          challengeToken: otpChallengeToken,
+        }),
+      });
+      if (res.ok) {
+        setForgotStep(3);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setForgotError(data?.message || 'Mã OTP không chính xác!');
+      }
+    } catch {
+      setForgotError('Lỗi mạng. Vui lòng thử lại!');
     }
-    setForgotStep(3); 
+    setIsLoading(false);
   };
 
   const handleResetPassword = async (e: React.FormEvent) => {
@@ -507,7 +503,6 @@ export default function ProfilePage() {
       setForgotError('Mật khẩu nhập lại không khớp!');
       return;
     }
-    
     if (newPassword.length < 6) {
       setForgotError('Mật khẩu mới phải có ít nhất 6 ký tự!');
       return;
@@ -515,25 +510,25 @@ export default function ProfilePage() {
 
     setIsLoading(true);
     try {
-      const res = await fetch('/api/users');
-      const users = await res.json();
-      const userToUpdate = users.find((u: any) => u.email === forgotEmail.trim());
-
-      if (userToUpdate) {
-        const updateRes = await fetch(`/api/users?id=${userToUpdate._id || userToUpdate.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: newPassword })
-        });
-
-        if (updateRes.ok) {
-          alert('🎉 Khôi phục mật khẩu thành công! Bạn có thể sử dụng mật khẩu mới ngay bây giờ.');
-          closeForgotModal();
-        } else {
-          setForgotError('Lỗi hệ thống khi lưu mật khẩu. Vui lòng thử lại!');
-        }
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset',
+          email: forgotEmail.trim(),
+          otp: inputOtp.trim(),
+          challengeToken: otpChallengeToken,
+          newPassword,
+        }),
+      });
+      if (res.ok) {
+        alert('🎉 Khôi phục mật khẩu thành công! Bạn có thể sử dụng mật khẩu mới ngay bây giờ.');
+        closeForgotModal();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setForgotError(data?.message || 'Lỗi hệ thống khi lưu mật khẩu. Vui lòng thử lại!');
       }
-    } catch (error) {
+    } catch {
       setForgotError('Lỗi mạng. Vui lòng thử lại!');
     }
     setIsLoading(false);
@@ -542,6 +537,7 @@ export default function ProfilePage() {
   const closeForgotModal = () => {
     setShowForgotModal(false);
     setForgotStep(1);
+    setOtpChallengeToken('');
     setInputOtp('');
     setNewPassword('');
     setConfirmPassword('');

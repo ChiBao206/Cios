@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import GoogleLoginButton from '../components/GoogleLoginButton';
+import { setWebAuthSession } from '../lib/clientAuth';
 
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   missing_config: 'Tính năng đăng nhập Google chưa được cấu hình trên máy chủ (thiếu GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).',
@@ -52,7 +53,7 @@ function GoogleOAuthHandler({
           if (!data?.user) {
             throw new Error('missing_user');
           }
-          localStorage.setItem('currentUser', JSON.stringify(data.user));
+          setWebAuthSession(data.user, data.token);
           const userRole = String(data.user.role || '0').toLowerCase();
           window.location.href = userRole === '1' || userRole === 'admin' ? '/admin' : '/';
         })
@@ -80,7 +81,7 @@ export default function LoginPage() {
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotStep, setForgotStep] = useState(1); 
   const [forgotEmail, setForgotEmail] = useState('');
-  const [sentOtp, setSentOtp] = useState('');
+  const [otpChallengeToken, setOtpChallengeToken] = useState('');
   const [inputOtp, setInputOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -95,29 +96,20 @@ export default function LoginPage() {
     const inputPass = password; 
 
     try {
-      const res = await fetch('/api/users');
-      
-      if (!res.ok) {
-        setError('Lỗi kết nối máy chủ. Vui lòng thử lại sau!');
-        return;
-      }
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ usernameOrEmail: inputUser, password: inputPass }),
+      });
 
-      const dbUsers = await res.json();
-      const user = dbUsers.find(
-        (u: any) => (u.username === inputUser || u.email === inputUser) && u.password === inputPass
-      );
-
-      if (user) {
-        localStorage.setItem('currentUser', JSON.stringify(user));
-        const userRole = String(user.role).toLowerCase();
-        
-        if (userRole === "1" || userRole === "admin") {
-          window.location.href = '/admin';
-        } else {
-          window.location.href = '/';
-        }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.user) {
+        setWebAuthSession(data.user, data.token);
+        const userRole = String(data.user.role || '0').toLowerCase();
+        window.location.href = userRole === '1' || userRole === 'admin' ? '/admin' : '/';
       } else {
-        setError('Tài khoản hoặc mật khẩu không chính xác!');
+        setError(data?.message || 'Tài khoản hoặc mật khẩu không chính xác!');
       }
     } catch (err) {
       console.error("Lỗi đăng nhập:", err);
@@ -136,50 +128,50 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // 1. Kiểm tra xem email có trong DB không
-      const res = await fetch('/api/users');
-      const users = await res.json();
-      const userExists = users.find((u: any) => u.email === forgotEmail.trim());
-
-      if (!userExists) {
-        setForgotError('Email này chưa được đăng ký trong hệ thống!');
-        setIsLoading(false);
-        return;
-      }
-
-      // 2. Tạo mã OTP ngẫu nhiên 6 số
-      const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-      setSentOtp(otpCode);
-
-      // 3. Gọi API gửi mail đã tạo
-      const mailRes = await fetch('/api/send-otp', {
+      const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotEmail.trim(), otp: otpCode })
+        body: JSON.stringify({ action: 'send', email: forgotEmail.trim() }),
       });
-
-      if (mailRes.ok) {
-        setForgotStep(2); // Chuyển sang bước nhập OTP nếu gửi mail thành công
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.challengeToken) {
+        setOtpChallengeToken(data.challengeToken);
+        setForgotStep(2);
       } else {
-        setForgotError('Có lỗi xảy ra khi gửi email. Vui lòng kiểm tra lại cấu hình mail!');
+        setForgotError(data?.message || 'Không thể gửi email OTP lúc này!');
       }
-    } catch (err) {
+    } catch {
       setForgotError('Lỗi hệ thống. Vui lòng thử lại!');
     }
     setIsLoading(false);
   };
 
   // BƯỚC 2: KIỂM TRA MÃ OTP KHÁCH NHẬP
-  const handleVerifyOTP = (e: React.FormEvent) => {
+  const handleVerifyOTP = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotError('');
-
-    if (inputOtp.trim() !== sentOtp) {
-      setForgotError('Mã OTP không chính xác!');
-      return;
+    setIsLoading(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          email: forgotEmail.trim(),
+          otp: inputOtp.trim(),
+          challengeToken: otpChallengeToken,
+        }),
+      });
+      if (res.ok) {
+        setForgotStep(3);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setForgotError(data?.message || 'Mã OTP không chính xác!');
+      }
+    } catch {
+      setForgotError('Lỗi mạng. Vui lòng thử lại!');
     }
-
-    setForgotStep(3); // Đúng mã thì qua bước đặt mật khẩu
+    setIsLoading(false);
   };
 
   // BƯỚC 3: CẬP NHẬT MẬT KHẨU MỚI LÊN DATABASE
@@ -191,7 +183,6 @@ export default function LoginPage() {
       setForgotError('Mật khẩu nhập lại không khớp!');
       return;
     }
-    
     if (newPassword.length < 6) {
       setForgotError('Mật khẩu mới phải có ít nhất 6 ký tự!');
       return;
@@ -199,25 +190,26 @@ export default function LoginPage() {
 
     setIsLoading(true);
     try {
-      const res = await fetch('/api/users');
-      const users = await res.json();
-      const userToUpdate = users.find((u: any) => u.email === forgotEmail.trim());
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset',
+          email: forgotEmail.trim(),
+          otp: inputOtp.trim(),
+          challengeToken: otpChallengeToken,
+          newPassword,
+        }),
+      });
 
-      if (userToUpdate) {
-        const updateRes = await fetch(`/api/users?id=${userToUpdate._id || userToUpdate.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: newPassword })
-        });
-
-        if (updateRes.ok) {
-          alert('🎉 Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
-          closeForgotModal();
-        } else {
-          setForgotError('Lỗi hệ thống khi lưu mật khẩu. Vui lòng thử lại!');
-        }
+      if (res.ok) {
+        alert('🎉 Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
+        closeForgotModal();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setForgotError(data?.message || 'Lỗi hệ thống khi lưu mật khẩu. Vui lòng thử lại!');
       }
-    } catch (error) {
+    } catch {
       setForgotError('Lỗi mạng. Vui lòng thử lại!');
     }
     setIsLoading(false);
@@ -227,6 +219,7 @@ export default function LoginPage() {
     setShowForgotModal(false);
     setForgotStep(1);
     setForgotEmail('');
+    setOtpChallengeToken('');
     setInputOtp('');
     setNewPassword('');
     setConfirmPassword('');

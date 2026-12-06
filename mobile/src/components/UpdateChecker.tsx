@@ -262,11 +262,10 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
 
             {availableUpdate?.kind === 'apk' && (
               <Text style={styles.note}>
-                Ứng dụng sẽ tự tải file cài đặt (~
+                {labels.settings.apkAutoDownloadNote}
                 {availableUpdate.info.apkSize
-                  ? `${(availableUpdate.info.apkSize / (1024 * 1024)).toFixed(1)} MB`
-                  : 'APK'}
-                ) ngay bên trong app và mở hộp thoại xác nhận cập nhật của Android.
+                  ? ` (~${(availableUpdate.info.apkSize / (1024 * 1024)).toFixed(1)} MB)`
+                  : ''}
               </Text>
             )}
 
@@ -277,7 +276,9 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
                     <View style={styles.progressTrack}>
                       <View style={[styles.progressFill, { width: `${progress}%` }]} />
                     </View>
-                    <Text style={styles.progressText}>Đang tải bản cập nhật... {progress}%</Text>
+                    <Text style={styles.progressText}>
+                      {labels.settings.downloadingApkProgress} {progress}%
+                    </Text>
                   </>
                 ) : (
                   <View style={styles.otaLoadingRow}>

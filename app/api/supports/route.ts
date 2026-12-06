@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectDB from '../../../lib/mongodb';
+import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
 
 const SupportSchema = new mongoose.Schema({
   customer: String,
@@ -13,13 +14,23 @@ const SupportSchema = new mongoose.Schema({
 
 const Support = mongoose.models.Support || mongoose.model('Support', SupportSchema);
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      return NextResponse.json({ message: 'Vui lòng đăng nhập để xem hỗ trợ' }, { status: 401 });
+    }
     await connectDB();
-    const data = await Support.find({}).sort({ createdAt: 1 }).lean(); // Sắp xếp theo thứ tự thời gian cũ -> mới
-    return NextResponse.json(data);
-  } catch (error) {
-    return NextResponse.json({ message: "Lỗi lấy dữ liệu hỗ trợ" }, { status: 500 });
+    if (isAdminSession(session)) {
+      const data = await Support.find({}).sort({ createdAt: 1 }).lean();
+      return NextResponse.json(data);
+    }
+    const filters: Array<Record<string, unknown>> = [{ customer: session.username }];
+    if (session.phone) filters.push({ phone: session.phone });
+    const mySupports = await Support.find({ $or: filters }).sort({ createdAt: 1 }).lean();
+    return NextResponse.json(mySupports);
+  } catch {
+    return NextResponse.json({ message: 'Lỗi lấy dữ liệu hỗ trợ' }, { status: 500 });
   }
 }
 
@@ -36,6 +47,10 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    const session = getSessionFromRequest(req);
+    if (!isAdminSession(session)) {
+      return NextResponse.json({ message: 'Chỉ Admin mới có quyền trả lời hỗ trợ' }, { status: 403 });
+    }
     await connectDB();
     const { id, admin_reply } = await req.json();
     

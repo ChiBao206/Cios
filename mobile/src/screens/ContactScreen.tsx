@@ -17,9 +17,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { submitSupportTicket } from '../services/api';
 import OfflineNotice from '../components/OfflineNotice';
+import { getLabels } from '../i18n/translations';
 
 export default function ContactScreen() {
-  const { user, isOffline } = useApp();
+  const { user, isOffline, prefs } = useApp();
+  const t = getLabels(prefs.language).contact;
   const [name, setName] = useState(user?.username || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [issue, setIssue] = useState('');
@@ -60,7 +62,7 @@ export default function ContactScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Liên hệ & Hỗ trợ 24/7</Text>
+        <Text style={styles.headerTitle}>{t.headerTitle}</Text>
       </View>
 
       <OfflineNotice />
@@ -69,14 +71,14 @@ export default function ContactScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           {/* Store Info Card */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Thông tin cửa hàng CIOs Camera</Text>
+            <Text style={styles.cardTitle}>{t.storeInfoTitle}</Text>
 
             <View style={styles.infoRow}>
               <View style={styles.iconWrap}>
                 <Ionicons name="location" size={20} color="#0284c7" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>Địa chỉ showroom</Text>
+                <Text style={styles.infoLabel}>{t.addressLabel}</Text>
                 <Text style={styles.infoVal}>
                   12 Trịnh Đình Thảo, P. Hòa Thạnh, Q. Tân Phú, TP. Hồ Chí Minh
                 </Text>
@@ -88,7 +90,7 @@ export default function ContactScreen() {
                 <Ionicons name="call" size={20} color="#0284c7" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>Hotline kỹ thuật & bảo hành</Text>
+                <Text style={styles.infoLabel}>{t.hotlineLabel}</Text>
                 <Text style={styles.hotline}>0971.024.173</Text>
               </View>
             </View>
@@ -98,7 +100,7 @@ export default function ContactScreen() {
                 <Ionicons name="mail" size={20} color="#0284c7" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.infoLabel}>Email hỗ trợ</Text>
+                <Text style={styles.infoLabel}>{t.emailLabel}</Text>
                 <Text style={styles.infoVal}>hotro@cios-camera.vn</Text>
               </View>
             </View>
@@ -109,14 +111,14 @@ export default function ContactScreen() {
                 style={[styles.quickBtn, { backgroundColor: '#10b981' }]}
               >
                 <Ionicons name="call-outline" size={16} color="#ffffff" />
-                <Text style={styles.quickBtnText}>Gọi ngay</Text>
+                <Text style={styles.quickBtnText}>{t.callNow}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => Linking.openURL('https://zalo.me/0971024173')}
                 style={[styles.quickBtn, { backgroundColor: '#0284c7' }]}
               >
                 <Ionicons name="chatbubbles-outline" size={16} color="#ffffff" />
-                <Text style={styles.quickBtnText}>Chat Zalo</Text>
+                <Text style={styles.quickBtnText}>{t.chatZalo}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() =>
@@ -127,16 +129,16 @@ export default function ContactScreen() {
                 style={[styles.quickBtn, { backgroundColor: '#0c4a6e' }]}
               >
                 <Ionicons name="map-outline" size={16} color="#ffffff" />
-                <Text style={styles.quickBtnText}>Bản đồ</Text>
+                <Text style={styles.quickBtnText}>{t.mapBtn}</Text>
               </TouchableOpacity>
             </View>
           </View>
 
           {/* Support Form Card */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Gửi tin nhắn / Yêu cầu báo giá</Text>
+            <Text style={styles.cardTitle}>{t.formTitle}</Text>
 
-            <Text style={styles.label}>Họ và tên *</Text>
+            <Text style={styles.label}>{t.nameLabel}</Text>
             <TextInput
               value={name}
               onChangeText={setName}
@@ -145,7 +147,7 @@ export default function ContactScreen() {
               style={styles.input}
             />
 
-            <Text style={styles.label}>Số điện thoại *</Text>
+            <Text style={styles.label}>{t.phoneLabel}</Text>
             <TextInput
               value={phone}
               onChangeText={setPhone}
@@ -155,7 +157,7 @@ export default function ContactScreen() {
               style={styles.input}
             />
 
-            <Text style={styles.label}>Nội dung cần hỗ trợ *</Text>
+            <Text style={styles.label}>{t.issueLabel}</Text>
             <TextInput
               value={issue}
               onChangeText={setIssue}
@@ -171,7 +173,7 @@ export default function ContactScreen() {
               ) : (
                 <>
                   <Ionicons name="paper-plane" size={16} color="#ffffff" />
-                  <Text style={styles.submitText}>GỬI YÊU CẦU NGAY</Text>
+                  <Text style={styles.submitText}>{t.submitBtn}</Text>
                 </>
               )}
             </TouchableOpacity>

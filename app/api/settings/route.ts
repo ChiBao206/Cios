@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import connectDB from '../../../lib/mongodb';
 import Setting from '../../../models/Setting';
+import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +37,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    if (!isAdminSession(getSessionFromRequest(req))) {
+      return NextResponse.json({ message: "Chỉ Admin mới có quyền thay đổi cấu hình" }, { status: 403 });
+    }
     await connectDB();
     const body = await req.json();
     

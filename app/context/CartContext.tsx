@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { withAuthHeaders } from '../lib/clientAuth';
 
 const CartContext = createContext<any>(null);
 
@@ -20,10 +21,13 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       const parsedUser = JSON.parse(loggedInUser);
       setUser(parsedUser);
 
-      const res = await fetch(`/api/cart?username=${parsedUser.username}&t=${new Date().getTime()}`, {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache, no-store' }
-      });
+      const res = await fetch(
+        `/api/cart?username=${encodeURIComponent(parsedUser.username)}&t=${new Date().getTime()}`,
+        withAuthHeaders({
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store' },
+        })
+      );
 
       if (res.ok) {
         const data = await res.json();
@@ -38,11 +42,14 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
               const localItems = JSON.parse(savedCart);
               if (localItems && localItems.length > 0) {
                 setCartItems(localItems);
-                fetch('/api/cart', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ username: parsedUser.username, cart: localItems })
-                }).catch(() => {});
+                fetch(
+                  '/api/cart',
+                  withAuthHeaders({
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: parsedUser.username, cart: localItems }),
+                  })
+                ).catch(() => {});
               }
             }
           }
@@ -64,10 +71,13 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       setUser(parsedUser);
       
       // Lấy giỏ hàng từ MongoDB
-      fetch(`/api/cart?username=${parsedUser.username}&t=${new Date().getTime()}`, {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache, no-store' }
-      }) 
+      fetch(
+        `/api/cart?username=${encodeURIComponent(parsedUser.username)}&t=${new Date().getTime()}`,
+        withAuthHeaders({
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store' },
+        })
+      )
         .then(res => res.json())
         .then(data => {
            if (data && data.cart && data.cart.length > 0) {
@@ -80,11 +90,14 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
                const localItems = JSON.parse(savedCart);
                setCartItems(localItems);
                if (localItems && localItems.length > 0) {
-                 fetch('/api/cart', {
-                   method: 'POST',
-                   headers: { 'Content-Type': 'application/json' },
-                   body: JSON.stringify({ username: parsedUser.username, cart: localItems })
-                 }).catch(() => {});
+                 fetch(
+                   '/api/cart',
+                   withAuthHeaders({
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify({ username: parsedUser.username, cart: localItems }),
+                   })
+                 ).catch(() => {});
                }
              }
            }
@@ -129,11 +142,14 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       localStorage.setItem(`camera_bn_cart_${user.username}`, JSON.stringify(cartItems));
       
       // Bắn lên lưu vô MongoDB
-      fetch('/api/cart', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: user.username, cart: cartItems })
-      }).catch(err => console.log("Lỗi đồng bộ giỏ hàng:", err));
+      fetch(
+        '/api/cart',
+        withAuthHeaders({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: user.username, cart: cartItems }),
+        })
+      ).catch(err => console.log("Lỗi đồng bộ giỏ hàng:", err));
     }
   }, [cartItems, isLoaded, user]);
 

@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { clearWebAuthSession, getWebAuthToken, withAuthHeaders } from '../lib/clientAuth';
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -105,12 +106,25 @@ export default function AdminDashboard() {
   
   const [showMobileChat, setShowMobileChat] = useState(false);
 
-  const handleLogout = () => {
-    localStorage.removeItem('currentUser'); 
+  const handleLogout = async () => {
+    await clearWebAuthSession();
     window.location.href = '/'; 
   };
 
   useEffect(() => {
+    try {
+      const rawUser = localStorage.getItem('currentUser');
+      const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+      const role = String(parsedUser?.role || '0').toLowerCase();
+      if (!parsedUser || (role !== '1' && role !== 'admin') || !getWebAuthToken()) {
+        alert('Vui lòng đăng nhập tài khoản Quản trị (Admin) để truy cập trang này.');
+        window.location.href = '/login';
+        return;
+      }
+    } catch {
+      window.location.href = '/login';
+      return;
+    }
     fetchAllData();
   }, []);
 
@@ -119,15 +133,15 @@ export default function AdminDashboard() {
     try {
       const timestamp = new Date().getTime();
       const [prodRes, catRes, ordRes, usrRes, revRes, supRes, projRes, setRes, vouRes] = await Promise.all([
-        fetch(`/api/products?t=${timestamp}`), 
-        fetch(`/api/categories?t=${timestamp}`), 
-        fetch(`/api/orders?t=${timestamp}`), 
-        fetch(`/api/users?t=${timestamp}`), 
-        fetch(`/api/reviews?t=${timestamp}`).catch(() => ({ ok: false, json: () => [] })), 
-        fetch(`/api/supports?t=${timestamp}`).catch(() => ({ ok: false, json: () => [] })),
-        fetch(`/api/projects?t=${timestamp}`).catch(() => ({ ok: false, json: () => [] })),
-        fetch(`/api/settings?t=${timestamp}`).catch(() => ({ ok: false, json: () => null })),
-        fetch(`/api/vouchers?t=${timestamp}`).catch(() => ({ ok: false, json: () => [] }))
+        fetch(`/api/products?t=${timestamp}`, withAuthHeaders()), 
+        fetch(`/api/categories?t=${timestamp}`, withAuthHeaders()), 
+        fetch(`/api/orders?t=${timestamp}`, withAuthHeaders()), 
+        fetch(`/api/users?t=${timestamp}`, withAuthHeaders()), 
+        fetch(`/api/reviews?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })), 
+        fetch(`/api/supports?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
+        fetch(`/api/projects?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
+        fetch(`/api/settings?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => null })),
+        fetch(`/api/vouchers?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] }))
       ]);
       
       if(prodRes.ok) setProducts(await prodRes.json());
@@ -157,18 +171,18 @@ export default function AdminDashboard() {
     
     try {
       if (isEditingVoucher && editingVoucherId) {
-        const res = await fetch(`/api/vouchers?id=${editingVoucherId}`, {
+        const res = await fetch(`/api/vouchers?id=${editingVoucherId}`, withAuthHeaders({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newVoucher)
-        });
+        }));
         if(res.ok) alert("Cập nhật mã giảm giá thành công!");
       } else {
-        const res = await fetch('/api/vouchers', {
+        const res = await fetch('/api/vouchers', withAuthHeaders({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newVoucher)
-        });
+        }));
         if(res.ok) {
           alert("Thêm mã giảm giá thành công!");
         } else {
@@ -185,7 +199,7 @@ export default function AdminDashboard() {
   const handleDeleteVoucher = async (id: string) => {
     if (window.confirm("Bạn có chắc muốn xóa mã giảm giá này?")) {
       try {
-        await fetch(`/api/vouchers?id=${id}`, { method: 'DELETE' });
+        await fetch(`/api/vouchers?id=${id}`, withAuthHeaders({ method: 'DELETE' }));
         alert("Đã xóa mã!");
         fetchAllData();
       } catch (error) {
@@ -196,11 +210,11 @@ export default function AdminDashboard() {
 
   const handleToggleVoucher = async (id: string, currentStatus: boolean) => {
     try {
-      await fetch(`/api/vouchers?id=${id}`, { 
+      await fetch(`/api/vouchers?id=${id}`, withAuthHeaders({ 
         method: 'PUT', 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !currentStatus }) 
-      });
+      }));
       fetchAllData();
     } catch (error) {
       alert("Lỗi hệ thống");
@@ -210,11 +224,11 @@ export default function AdminDashboard() {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/settings', {
+      const res = await fetch('/api/settings', withAuthHeaders({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(systemSettings)
-      });
+      }));
       if (res.ok) {
         alert("🎉 Cập nhật cài đặt hệ thống thành công!");
       } else {
@@ -244,7 +258,7 @@ export default function AdminDashboard() {
     
     try {
       if (isEditing && editingProductId) {
-        const res = await fetch(`/api/products?id=${editingProductId}`, {
+        const res = await fetch(`/api/products?id=${editingProductId}`, withAuthHeaders({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
@@ -252,10 +266,10 @@ export default function AdminDashboard() {
               price: Number(newProduct.price), 
               quantity: Number(newProduct.quantity) 
           })
-        });
+        }));
         if(res.ok) alert("Cập nhật sản phẩm thành công!");
       } else {
-        const res = await fetch('/api/products', {
+        const res = await fetch('/api/products', withAuthHeaders({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
@@ -263,7 +277,7 @@ export default function AdminDashboard() {
               price: Number(newProduct.price), 
               quantity: Number(newProduct.quantity) 
           })
-        });
+        }));
         if(res.ok) alert("Thêm sản phẩm mới thành công!");
       }
 
@@ -279,9 +293,9 @@ export default function AdminDashboard() {
   const handleDeleteProduct = async (productId: string) => {
     if (window.confirm("⚠️ Bạn có chắc chắn muốn xóa sản phẩm này khỏi hệ thống không?")) {
       try {
-        const res = await fetch(`/api/products?id=${productId}`, {
+        const res = await fetch(`/api/products?id=${productId}`, withAuthHeaders({
           method: 'DELETE',
-        });
+        }));
 
         if (res.ok) {
           alert("Đã xóa sản phẩm thành công!");
@@ -300,7 +314,7 @@ export default function AdminDashboard() {
     const name = window.prompt("Nhập tên danh mục mới:");
     if (!name) return;
     try {
-      await fetch('/api/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      await fetch('/api/categories', withAuthHeaders({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }));
       fetchAllData();
     } catch (e) { alert("Lỗi thêm danh mục"); }
   };
@@ -309,11 +323,11 @@ export default function AdminDashboard() {
     const newName = window.prompt("Sửa tên danh mục:", cat.name);
     if (!newName || newName === cat.name) return;
     try {
-      const res = await fetch(`/api/categories?id=${cat._id || cat.id}`, {
+      const res = await fetch(`/api/categories?id=${cat._id || cat.id}`, withAuthHeaders({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newName })
-      });
+      }));
       if(res.ok) {
         alert("Cập nhật danh mục thành công!");
         fetchAllData();
@@ -324,7 +338,7 @@ export default function AdminDashboard() {
   const handleDeleteCategory = async (id: string) => {
     if (!window.confirm("Bạn có chắc muốn xóa danh mục này? Các sản phẩm thuộc danh mục có thể bị ảnh hưởng!")) return;
     try {
-      const res = await fetch(`/api/categories?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/categories?id=${id}`, withAuthHeaders({ method: 'DELETE' }));
       if(res.ok) {
         alert("Đã xóa danh mục!");
         fetchAllData();
@@ -334,11 +348,11 @@ export default function AdminDashboard() {
 
   const handleUpdateOrderStatus = async (orderId: string, newStatus: string) => {
     try {
-      const res = await fetch(`/api/orders?id=${orderId}`, {
+      const res = await fetch(`/api/orders?id=${orderId}`, withAuthHeaders({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
-      });
+      }));
       if(res.ok) {
         alert(`Đã chuyển trạng thái thành: ${newStatus}.`);
         fetchAllData();
@@ -349,7 +363,7 @@ export default function AdminDashboard() {
   const handleDeleteOrder = async (id: string) => {
     if (!window.confirm("CẢNH BÁO: Bạn có chắc chắn muốn hủy và xóa vĩnh viễn đơn hàng này?")) return;
     try {
-      const res = await fetch(`/api/orders?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/orders?id=${id}`, withAuthHeaders({ method: 'DELETE' }));
       if(res.ok) {
         alert("Đã xóa đơn hàng!");
         fetchAllData();
@@ -366,11 +380,11 @@ export default function AdminDashboard() {
     if(newPhone === null) return;
 
     try {
-      const res = await fetch(`/api/users?id=${userId}`, {
+      const res = await fetch(`/api/users?id=${userId}`, withAuthHeaders({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: newName, email: newEmail, phone: newPhone })
-      });
+      }));
       if(res.ok) {
         alert("Đã cập nhật thông khách hàng!");
         fetchAllData();
@@ -381,7 +395,7 @@ export default function AdminDashboard() {
   const handleDeleteUser = async (userId: string) => {
     if (window.confirm("⚠ Bạn có chắc chắn muốn xóa khách hàng này khỏi hệ thống không?")) {
       try {
-        const res = await fetch(`/api/users?id=${userId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/users?id=${userId}`, withAuthHeaders({ method: 'DELETE' }));
         if(res.ok) {
           alert("Đã xóa khách hàng thành công!");
           fetchAllData();
@@ -447,14 +461,14 @@ export default function AdminDashboard() {
 
     try {
       if (isEditingProject && editingProjectId) {
-        const res = await fetch(`/api/projects?id=${editingProjectId}`, {
+        const res = await fetch(`/api/projects?id=${editingProjectId}`, withAuthHeaders({
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-        });
+        }));
         if(res.ok) alert("Cập nhật dự án thành công!");
       } else {
-        const res = await fetch('/api/projects', {
+        const res = await fetch('/api/projects', withAuthHeaders({
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-        });
+        }));
         if(res.ok) alert("Thêm dự án thành công!");
       }
       setShowProjectForm(false);
@@ -465,7 +479,7 @@ export default function AdminDashboard() {
   const handleDeleteProject = async (id: string) => {
     if (!window.confirm("⚠️ Bạn có chắc chắn muốn xóa dự án này?")) return;
     try {
-      const res = await fetch(`/api/projects?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/projects?id=${id}`, withAuthHeaders({ method: 'DELETE' }));
       if(res.ok) {
         alert("Đã xóa dự án thành công!");
         fetchAllData();
@@ -1314,11 +1328,11 @@ export default function AdminDashboard() {
                               if(!adminReplyText.trim()) return;
                               const latestT = selectedSupport.tickets[selectedSupport.tickets.length - 1];
 
-                              const res = await fetch('/api/supports', {
+                              const res = await fetch('/api/supports', withAuthHeaders({
                                 method: 'PUT',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ id: latestT._id, admin_reply: adminReplyText })
-                              });
+                              }));
 
                               if(res.ok) {
                                 const updatedTickets = selectedSupport.tickets.map((item: any) => 

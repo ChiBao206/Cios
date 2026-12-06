@@ -21,10 +21,12 @@ import {
   fetchGoogleSessionByToken,
   getGoogleAuthStartUrl,
   loginUser,
-  resetUserPassword,
+  resetUserPasswordWithChallenge,
   sendForgotOtp,
+  verifyForgotOtp,
 } from '../services/api';
 import { useApp } from '../context/AppContext';
+import { getLabels } from '../i18n/translations';
 import type { RootStackParamList } from '../navigation/types';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -32,7 +34,8 @@ WebBrowser.maybeCompleteAuthSession();
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation }: Props) {
-  const { signIn, isOffline } = useApp();
+  const { signIn, isOffline, prefs } = useApp();
+  const t = getLabels(prefs.language).auth;
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -44,8 +47,7 @@ export default function LoginScreen({ navigation }: Props) {
   const [showForgot, setShowForgot] = useState(false);
   const [forgotStep, setForgotStep] = useState<1 | 2 | 3>(1);
   const [forgotEmail, setForgotEmail] = useState('');
-  const [sentOtp, setSentOtp] = useState('');
-  const [targetUserId, setTargetUserId] = useState('');
+  const [challengeToken, setChallengeToken] = useState('');
   const [inputOtp, setInputOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -129,6 +131,7 @@ export default function LoginScreen({ navigation }: Props) {
     setShowForgot(false);
     setForgotStep(1);
     setForgotEmail('');
+    setChallengeToken('');
     setInputOtp('');
     setNewPassword('');
     setConfirmPassword('');
@@ -144,8 +147,7 @@ export default function LoginScreen({ navigation }: Props) {
     setForgotLoading(true);
     try {
       const res = await sendForgotOtp(forgotEmail);
-      setSentOtp(res.otp);
-      setTargetUserId(res.userId);
+      setChallengeToken(res.challengeToken);
       setForgotStep(2);
     } catch (err) {
       setForgotError(err instanceof Error ? err.message : 'Không thể gửi mã OTP.');
@@ -154,13 +156,21 @@ export default function LoginScreen({ navigation }: Props) {
     }
   };
 
-  const handleVerifyOtp = () => {
+  const handleVerifyOtp = async () => {
     setForgotError('');
-    if (inputOtp.trim() !== sentOtp) {
-      setForgotError('Mã OTP không chính xác!');
+    if (!inputOtp.trim()) {
+      setForgotError('Vui lòng nhập mã OTP.');
       return;
     }
-    setForgotStep(3);
+    setForgotLoading(true);
+    try {
+      await verifyForgotOtp(forgotEmail, inputOtp, challengeToken);
+      setForgotStep(3);
+    } catch (err) {
+      setForgotError(err instanceof Error ? err.message : 'Mã OTP không chính xác!');
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
   const handleResetPass = async () => {
@@ -175,7 +185,7 @@ export default function LoginScreen({ navigation }: Props) {
     }
     setForgotLoading(true);
     try {
-      await resetUserPassword(targetUserId, newPassword);
+      await resetUserPasswordWithChallenge(forgotEmail, inputOtp, challengeToken, newPassword);
       Alert.alert('Thành công', 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.');
       closeForgot();
     } catch (err) {
@@ -191,7 +201,7 @@ export default function LoginScreen({ navigation }: Props) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#0c4a6e" />
         </TouchableOpacity>
-        <Text style={styles.topTitle}>Đăng nhập</Text>
+        <Text style={styles.topTitle}>{t.loginTop}</Text>
         <View style={{ width: 34 }} />
       </View>
 
@@ -201,8 +211,8 @@ export default function LoginScreen({ navigation }: Props) {
             <View style={styles.logoCircle}>
               <Ionicons name="videocam" size={30} color="#ffffff" />
             </View>
-            <Text style={styles.title}>CHÀO MỪNG TRỞ LẠI!</Text>
-            <Text style={styles.sub}>Đăng nhập tài khoản CIOs Camera của bạn</Text>
+            <Text style={styles.title}>{t.welcomeBack}</Text>
+            <Text style={styles.sub}>{t.loginSub}</Text>
 
             {error ? (
               <View style={styles.errorBox}>
@@ -210,7 +220,7 @@ export default function LoginScreen({ navigation }: Props) {
               </View>
             ) : null}
 
-            <Text style={styles.label}>Tên đăng nhập hoặc Email</Text>
+            <Text style={styles.label}>{t.usernameLabel}</Text>
             <TextInput
               value={username}
               onChangeText={setUsername}
@@ -221,7 +231,7 @@ export default function LoginScreen({ navigation }: Props) {
               style={styles.input}
             />
 
-            <Text style={styles.label}>Mật khẩu</Text>
+            <Text style={styles.label}>{t.passwordLabel}</Text>
             <View style={styles.passWrap}>
               <TextInput
                 value={password}
@@ -244,7 +254,7 @@ export default function LoginScreen({ navigation }: Props) {
               {loading ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
-                <Text style={styles.submitText}>ĐĂNG NHẬP</Text>
+                <Text style={styles.submitText}>{t.loginBtn}</Text>
               )}
             </TouchableOpacity>
 
@@ -264,13 +274,13 @@ export default function LoginScreen({ navigation }: Props) {
               ) : (
                 <>
                   <Ionicons name="logo-google" size={18} color="#ea4335" />
-                  <Text style={styles.googleText}>Đăng nhập bằng Google</Text>
+                  <Text style={styles.googleText}>{t.orGoogle}</Text>
                 </>
               )}
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => setShowForgot(true)} style={styles.forgotLink}>
-              <Text style={styles.forgotLinkText}>Quên mật khẩu?</Text>
+              <Text style={styles.forgotLinkText}>{t.forgotPass}</Text>
             </TouchableOpacity>
 
             <View style={styles.footerRow}>

@@ -7,6 +7,7 @@ import {
   OAUTH_PENDING_COOKIE,
   verifyOAuthPayload,
 } from '../../../../../lib/googleAuth';
+import { SESSION_COOKIE_NAME, createSessionToken, sanitizeUser } from '../../../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,9 +45,17 @@ export async function GET(req: Request) {
       return clearResponse({ error: 'user_not_found' }, 404);
     }
 
-    const safeUser = { ...(userDoc as Record<string, unknown>) };
-    delete safeUser.password;
-    return clearResponse({ user: safeUser }, 200);
+    const safeUser = sanitizeUser(userDoc as Record<string, unknown>);
+    const sessionToken = createSessionToken(safeUser);
+    const res = clearResponse({ user: safeUser, token: sessionToken }, 200);
+    res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60,
+      secure: process.env.NODE_ENV === 'production',
+    });
+    return res;
   } catch (error) {
     console.error('Google session fetch error:', error);
     return clearResponse({ error: 'server_error' }, 500);

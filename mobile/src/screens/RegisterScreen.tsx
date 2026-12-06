@@ -22,6 +22,7 @@ import {
   registerUser,
 } from '../services/api';
 import { useApp } from '../context/AppContext';
+import { getLabels } from '../i18n/translations';
 import type { RootStackParamList } from '../navigation/types';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -29,7 +30,8 @@ WebBrowser.maybeCompleteAuthSession();
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>;
 
 export default function RegisterScreen({ navigation }: Props) {
-  const { isOffline, signIn } = useApp();
+  const { isOffline, signIn, prefs } = useApp();
+  const t = getLabels(prefs.language).auth;
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
@@ -111,7 +113,7 @@ export default function RegisterScreen({ navigation }: Props) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#0c4a6e" />
         </TouchableOpacity>
-        <Text style={styles.topTitle}>Tạo tài khoản mới</Text>
+        <Text style={styles.topTitle}>{t.registerTop}</Text>
         <View style={{ width: 34 }} />
       </View>
 
@@ -190,7 +192,7 @@ export default function RegisterScreen({ navigation }: Props) {
               {loading ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
-                <Text style={styles.submitText}>ĐĂNG KÝ NGAY</Text>
+                <Text style={styles.submitText}>{t.registerBtn}</Text>
               )}
             </TouchableOpacity>
 

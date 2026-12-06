@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
-import connectDB from '../../../lib/mongodb'; 
-import User from '../../../models/User'; 
+import connectDB from '../../../lib/mongodb';
+import User from '../../../models/User';
+import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 // HÀM LẤY GIỎ HÀNG TỪ MONGODB
 export async function GET(request: Request) {
   try {
+    const session = getSessionFromRequest(request);
+    if (!session) {
+      return NextResponse.json({ cart: [] }, {
+        status: 401,
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' },
+      });
+    }
     await connectDB();
     const { searchParams } = new URL(request.url);
     const username = searchParams.get('username');
@@ -15,6 +23,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ cart: [] }, {
         headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' }
       });
+    }
+    if (!isAdminSession(session) && session.username !== username) {
+      return NextResponse.json({ cart: [] }, { status: 403 });
     }
 
     const user = await User.findOne({ username }).lean();
@@ -30,11 +41,18 @@ export async function GET(request: Request) {
 // HÀM LƯU GIỎ HÀNG LÊN MONGODB
 export async function POST(request: Request) {
   try {
+    const session = getSessionFromRequest(request);
+    if (!session) {
+      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+    }
     await connectDB();
     const { username, cart } = await request.json();
-    
+
     if (!username) {
       return NextResponse.json({ success: false, message: 'Thiếu username' }, { status: 400 });
+    }
+    if (!isAdminSession(session) && session.username !== username) {
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     // Tìm user và cập nhật mảng cart mới nhất

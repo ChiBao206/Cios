@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from 'react';
+import { withAuthHeaders } from '../lib/clientAuth';
 
 export default function NotifBadge() {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -12,12 +13,13 @@ export default function NotifBadge() {
 
       try {
         const [orderRes, supportRes] = await Promise.all([
-          fetch('/api/orders').catch(() => null),
-          fetch('/api/supports').catch(() => null)
+          fetch('/api/orders', withAuthHeaders()).catch(() => null),
+          fetch('/api/supports', withAuthHeaders()).catch(() => null)
         ]);
-
-        const orders = orderRes ? await orderRes.json() : [];
-        const supports = supportRes ? await supportRes.json() : [];
+        const ordersRaw = orderRes && orderRes.ok ? await orderRes.json() : [];
+        const supportsRaw = supportRes && supportRes.ok ? await supportRes.json() : [];
+        const orders = Array.isArray(ordersRaw) ? ordersRaw : [];
+        const supports = Array.isArray(supportsRaw) ? supportsRaw : [];
 
         const myOrders = orders.filter((o: any) => o.customer_phone === user.phone);
         const mySupports = supports.filter((s: any) => s.customer === user.username || s.phone === user.phone);

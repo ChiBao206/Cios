@@ -27,10 +27,21 @@ import {
 } from '../services/api';
 import { useApp } from '../context/AppContext';
 import OfflineNotice from '../components/OfflineNotice';
+import { getLabels } from '../i18n/translations';
 
 const INTRO_VIDEO_URL = `${API_BASE_URL}/uploads/video-cong-ty.mp4`;
 
-const CompanyIntroVideo = memo(function CompanyIntroVideo({ isOffline }: { isOffline: boolean }) {
+const CompanyIntroVideo = memo(function CompanyIntroVideo({
+  isOffline,
+  titleText,
+  muteText,
+  unmuteText,
+}: {
+  isOffline: boolean;
+  titleText: string;
+  muteText: string;
+  unmuteText: string;
+}) {
   const isFocused = useIsFocused();
   const [muted, setMuted] = useState(true);
 
@@ -59,12 +70,12 @@ const CompanyIntroVideo = memo(function CompanyIntroVideo({ isOffline }: { isOff
       <View style={styles.videoHeadRow}>
         <View style={styles.videoTitleWrap}>
           <Ionicons name="play-circle" size={20} color="#0284c7" />
-          <Text style={styles.videoTitle}>VIDEO GIỚI THIỆU CÔNG TY</Text>
+          <Text style={styles.videoTitle}>{titleText}</Text>
         </View>
         {!isOffline && (
           <TouchableOpacity onPress={toggleMute} style={styles.muteBtn}>
             <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={15} color="#0369a1" />
-            <Text style={styles.muteBtnText}>{muted ? 'Bật tiếng' : 'Tắt tiếng'}</Text>
+            <Text style={styles.muteBtnText}>{muted ? muteText : unmuteText}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -93,7 +104,9 @@ const CompanyIntroVideo = memo(function CompanyIntroVideo({ isOffline }: { isOff
 });
 
 export default function ProjectsScreen() {
-  const { user, isOffline } = useApp();
+  const { user, isOffline, prefs } = useApp();
+  const labels = getLabels(prefs.language);
+  const t = labels.projects;
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -156,10 +169,10 @@ export default function ProjectsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Dự án đã triển khai</Text>
+        <Text style={styles.headerTitle}>{t.headerTitle}</Text>
         <TouchableOpacity onPress={() => setShowContact(true)} style={styles.contactBtn}>
           <Ionicons name="headset-outline" size={16} color="#ffffff" />
-          <Text style={styles.contactBtnText}>Tư vấn</Text>
+          <Text style={styles.contactBtnText}>{t.consultBtn}</Text>
         </TouchableOpacity>
       </View>
 
@@ -174,7 +187,14 @@ export default function ProjectsScreen() {
           data={projects}
           keyExtractor={(item, idx) => item._id || `${item.title}-${idx}`}
           contentContainerStyle={styles.listContent}
-          ListHeaderComponent={<CompanyIntroVideo isOffline={isOffline} />}
+          ListHeaderComponent={
+            <CompanyIntroVideo
+              isOffline={isOffline}
+              titleText={t.videoTitle}
+              muteText={t.muteBtn}
+              unmuteText={t.unmuteBtn}
+            />
+          }
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => loadProjects(true)} colors={['#0284c7']} />
           }

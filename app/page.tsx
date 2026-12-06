@@ -9,6 +9,7 @@ import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 import FloatingActions from "@/app/components/FloatingActions";
 import AndroidApkLink from "@/app/components/AndroidApkLink";
+import { clearWebAuthSession, withAuthHeaders } from "./lib/clientAuth";
 import db from "../db.json";
 
 export default function Home() {
@@ -257,7 +258,7 @@ export default function Home() {
     }
 
     if (currentUsername) {
-      fetch(`/api/favorites?username=${encodeURIComponent(currentUsername)}&t=${Date.now()}`)
+      fetch(`/api/favorites?username=${encodeURIComponent(currentUsername)}&t=${Date.now()}`, withAuthHeaders())
         .then(res => res.json())
         .then(data => {
           if (data && Array.isArray(data.favorites)) {
@@ -270,11 +271,11 @@ export default function Home() {
               try {
                 const parsedFavs = JSON.parse(localFavs);
                 if (Array.isArray(parsedFavs) && parsedFavs.length > 0) {
-                  fetch('/api/favorites', {
+                  fetch('/api/favorites', withAuthHeaders({
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ username: currentUsername, favorites: parsedFavs })
-                  }).catch(() => {});
+                  })).catch(() => {});
                 }
               } catch (e) {}
             }
@@ -290,7 +291,7 @@ export default function Home() {
           fetch(`/api/categories`).catch(() => null),
           fetch(`/api/settings`).catch(() => null),
           fetch(`/api/vouchers`).catch(() => null),
-          fetch(`/api/orders`).catch(() => null)
+          fetch(`/api/orders?summary=recent`).catch(() => null)
         ]);
 
         if (ordRes && ordRes.ok) {
@@ -372,8 +373,8 @@ export default function Home() {
     setShowSalePopup(false);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('currentUser'); 
+  const handleLogout = async () => {
+    await clearWebAuthSession();
     window.location.href = '/'; 
   };
 
@@ -428,11 +429,11 @@ export default function Home() {
 
     if (user.username) {
       try {
-        await fetch('/api/favorites', {
+        await fetch('/api/favorites', withAuthHeaders({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username: user.username, favorites: newFavs })
-        });
+        }));
       } catch (e) {
         console.error("Lỗi đồng bộ favorites lên server:", e);
       }

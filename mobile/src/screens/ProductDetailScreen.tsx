@@ -26,6 +26,7 @@ import {
 } from '../services/api';
 import { useApp } from '../context/AppContext';
 import OfflineNotice from '../components/OfflineNotice';
+import { getLabels } from '../i18n/translations';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProductDetail'>;
@@ -33,7 +34,8 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export default function ProductDetailScreen({ route, navigation }: Props) {
   const { product } = route.params;
-  const { addToCart, isFavorite, toggleFavorite, user, isOffline } = useApp();
+  const { addToCart, isFavorite, toggleFavorite, user, isOffline, prefs } = useApp();
+  const t = getLabels(prefs.language).productDetail;
 
   const [qty, setQty] = useState(1);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -210,9 +212,9 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
         <View style={styles.infoCard}>
           <View style={styles.tabsRow}>
             {[
-              { key: 'desc' as const, label: 'Mô tả' },
-              { key: 'warranty' as const, label: 'Chính sách' },
-              { key: 'reviews' as const, label: `Đánh giá (${reviews.length})` },
+              { key: 'desc' as const, label: t.descTab },
+              { key: 'warranty' as const, label: t.warrantyTab },
+              { key: 'reviews' as const, label: `${t.reviewsTab} (${reviews.length})` },
             ].map((t) => {
               const active = activeTab === t.key;
               return (
@@ -266,7 +268,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
                   style={styles.reviewBtn}
                 >
                   <Text style={styles.reviewBtnText}>
-                    {submittingReview ? 'Đang gửi...' : 'Gửi đánh giá'}
+                    {submittingReview ? t.sendingBtn : t.submitReviewBtn}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -327,7 +329,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           style={[styles.secondaryAction, outOfStock && styles.disabledBtn]}
         >
           <Ionicons name="cart-outline" size={18} color="#0284c7" />
-          <Text style={styles.secondaryActionText}>Thêm giỏ hàng</Text>
+          <Text style={styles.secondaryActionText}>{t.addCartBtn}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -335,7 +337,7 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
           onPress={handleBuyNow}
           style={[styles.primaryAction, outOfStock && styles.disabledBtn]}
         >
-          <Text style={styles.primaryActionText}>{outOfStock ? 'Hết hàng' : 'Mua ngay'}</Text>
+          <Text style={styles.primaryActionText}>{outOfStock ? t.outOfStock : t.buyNowBtn}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

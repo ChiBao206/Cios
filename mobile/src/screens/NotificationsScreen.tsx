@@ -12,8 +12,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../context/AppContext';
-import { fetchAllOrders, fetchSupports, formatCurrency } from '../services/api';
+import { fetchAllOrders, fetchSettings, fetchSupports, fetchVouchers, formatCurrency } from '../services/api';
 import OfflineNotice from '../components/OfflineNotice';
+import { getLabels } from '../i18n/translations';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
@@ -28,26 +29,71 @@ interface NotifEntry {
 }
 
 export default function NotificationsScreen({ navigation }: Props) {
-  const { user, markNotifsRead } = useApp();
+  const { user, markNotifsRead, prefs, usedVoucherCodes } = useApp();
+  const labels = getLabels(prefs.language);
+  const t = labels.notifications;
   const [items, setItems] = useState<NotifEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadNotifications = useCallback(
     async (isRefresh = false) => {
-      if (!user) {
-        setItems([]);
-        setLoading(false);
-        return;
-      }
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
 
       try {
-        const [orders, supports] = await Promise.all([fetchAllOrders(), fetchSupports()]);
+        const [orders, supports, vouchers, settings] = await Promise.all([
+          user && prefs.notifyOrders ? fetchAllOrders() : Promise.resolve([]),
+          user && prefs.notifySupportReplies ? fetchSupports() : Promise.resolve([]),
+          prefs.notifyPromotions ? fetchVouchers() : Promise.resolve([]),
+          prefs.notifyPromotions ? fetchSettings() : Promise.resolve(null),
+        ]);
         const list: NotifEntry[] = [];
 
-        if (user.phone) {
+        if (prefs.notifyPromotions) {
+          if (settings && Number(settings.saleDiscount || 0) > 0) {
+            const today = new Date().getDate();
+            const saleDays = String(settings.saleDays || '')
+              .split(',')
+              .map((d) => parseInt(d.trim(), 10))
+              .filter((n) => !Number.isNaN(n));
+            if (saleDays.includes(today)) {
+              const startOfDay = new Date();
+              startOfDay.setHours(0, 0, 0, 0);
+              list.push({
+                id: `promo_sale_${today}`,
+                icon: 'flame',
+                color: '#e11d48',
+                title: t.saleDayTitle,
+                message: `Giảm thêm ${settings.saleDiscount}% tự động cho mọi đơn hàng hôm nay.`,
+                date: startOfDay.toISOString(),
+              });
+            }
+          }
+
+          const now = new Date();
+          vouchers
+            .filter(
+              (v) =>
+                v.isActive !== false &&
+                !usedVoucherCodes.includes(v.code.toUpperCase()) &&
+                Number(v.usedCount || 0) < Number(v.maxUsage || 9999) &&
+                (!v.expireDate || new Date(v.expireDate) >= now)
+            )
+            .slice(0, 4)
+            .forEach((v, idx) => {
+              list.push({
+                id: `promo_v_${v._id || idx}`,
+                icon: 'ticket',
+                color: '#f59e0b',
+                title: `${t.voucherAvailableTitle}: ${v.code}`,
+                message: `Giảm ${v.discountPercent || 0}% cho đơn từ ${formatCurrency(v.minOrderValue || 0)}.`,
+                date: (v as { createdAt?: string }).createdAt || now.toISOString(),
+              });
+            });
+        }
+
+        if (user && prefs.notifyOrders && user.phone) {
           orders
             .filter((o) => o.customer_phone === user.phone)
             .forEach((o, idx) => {
@@ -73,23 +119,25 @@ export default function NotificationsScreen({ navigation }: Props) {
             });
         }
 
-        supports
-          .filter(
-            (s) =>
-              (s.customer === user.username || (user.phone && s.phone === user.phone)) &&
-              s.status === 'Đã trả lời' &&
-              Boolean(s.admin_reply)
-          )
-          .forEach((s, idx) => {
-            list.push({
-              id: `support_${s._id || idx}`,
-              icon: 'chatbubble-ellipses',
-              color: '#8b5cf6',
-              title: 'Phản hồi từ Hỗ trợ kỹ thuật',
-              message: `Câu hỏi: "${s.issue}" → Trả lời: ${s.admin_reply}`,
-              date: s.updatedAt || s.createdAt || new Date().toISOString(),
+        if (user && prefs.notifySupportReplies) {
+          supports
+            .filter(
+              (s) =>
+                (s.customer === user.username || (user.phone && s.phone === user.phone)) &&
+                s.status === 'Đã trả lời' &&
+                Boolean(s.admin_reply)
+            )
+            .forEach((s, idx) => {
+              list.push({
+                id: `support_${s._id || idx}`,
+                icon: 'chatbubble-ellipses',
+                color: '#8b5cf6',
+                title: 'Phản hồi từ Hỗ trợ kỹ thuật',
+                message: `Câu hỏi: "${s.issue}" → Trả lời: ${s.admin_reply}`,
+                date: s.updatedAt || s.createdAt || new Date().toISOString(),
+              });
             });
-          });
+        }
 
         list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         setItems(list);
@@ -99,7 +147,7 @@ export default function NotificationsScreen({ navigation }: Props) {
         setRefreshing(false);
       }
     },
-    [markNotifsRead, user]
+    [markNotifsRead, prefs.notifyOrders, prefs.notifyPromotions, prefs.notifySupportReplies, t.saleDayTitle, t.voucherAvailableTitle, usedVoucherCodes, user]
   );
 
   useEffect(() => {
@@ -112,18 +160,18 @@ export default function NotificationsScreen({ navigation }: Props) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#0c4a6e" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Thông báo của bạn</Text>
+        <Text style={styles.headerTitle}>{t.headerTitle}</Text>
         <View style={{ width: 34 }} />
       </View>
 
       <OfflineNotice />
 
-      {!user ? (
+      {!user && !prefs.notifyPromotions ? (
         <View style={styles.centerBox}>
           <Ionicons name="notifications-off-outline" size={56} color="#94a3b8" />
-          <Text style={styles.emptyTitle}>Đăng nhập để xem thông báo</Text>
+          <Text style={styles.emptyTitle}>{t.loginPrompt}</Text>
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.loginBtn}>
-            <Text style={styles.loginBtnText}>Đăng nhập ngay</Text>
+            <Text style={styles.loginBtnText}>{t.loginNow}</Text>
           </TouchableOpacity>
         </View>
       ) : loading && items.length === 0 ? (
@@ -144,7 +192,11 @@ export default function NotificationsScreen({ navigation }: Props) {
           }
           renderItem={({ item }) => (
             <TouchableOpacity
-              onPress={() => navigation.navigate('MainTabs', { screen: 'ProfileTab' })}
+              onPress={() =>
+                navigation.navigate('MainTabs', {
+                  screen: item.id.startsWith('promo_') ? 'HomeTab' : 'ProfileTab',
+                })
+              }
               style={styles.card}
             >
               <View style={[styles.iconBox, { backgroundColor: `${item.color}18` }]}>
@@ -160,7 +212,7 @@ export default function NotificationsScreen({ navigation }: Props) {
           ListEmptyComponent={
             <View style={styles.centerBox}>
               <Ionicons name="notifications-outline" size={52} color="#94a3b8" />
-              <Text style={styles.emptyTitle}>Chưa có thông báo mới</Text>
+              <Text style={styles.emptyTitle}>{t.emptyTitle}</Text>
             </View>
           }
         />

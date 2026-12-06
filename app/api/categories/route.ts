@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import connectDB from '../../../lib/mongodb';
 import Category from '../../../models/Category';
+import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
 
 import db from '../../../db.json';
 
@@ -27,6 +28,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    if (!isAdminSession(getSessionFromRequest(req))) {
+      return NextResponse.json({ message: "Chỉ Admin mới có quyền thêm danh mục" }, { status: 403 });
+    }
     await connectDB();
     const body = await req.json();
     const newData = await Category.create(body);
@@ -39,6 +43,9 @@ export async function POST(req: Request) {
 // BỔ SUNG: HÀM SỬA TÊN DANH MỤC (PUT)
 export async function PUT(req: Request) {
   try {
+    if (!isAdminSession(getSessionFromRequest(req))) {
+      return NextResponse.json({ message: "Chỉ Admin mới có quyền sửa danh mục" }, { status: 403 });
+    }
     const url = new URL(req.url);
     const id = url.searchParams.get("id");
     const body = await req.json();
@@ -57,6 +64,9 @@ export async function PUT(req: Request) {
 // BỔ SUNG: HÀM XÓA DANH MỤC (DELETE)
 export async function DELETE(req: Request) {
   try {
+    if (!isAdminSession(getSessionFromRequest(req))) {
+      return NextResponse.json({ message: "Chỉ Admin mới có quyền xóa danh mục" }, { status: 403 });
+    }
     const url = new URL(req.url);
     const id = url.searchParams.get("id");
 

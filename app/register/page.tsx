@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import GoogleLoginButton from '../components/GoogleLoginButton';
+import { setWebAuthSession } from '../lib/clientAuth';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -19,60 +20,41 @@ export default function RegisterPage() {
       return;
     }
 
-    // Tự động xóa khoảng trắng dư thừa
+    if (formData.password.length < 6) {
+      alert('Mật khẩu phải có ít nhất 6 ký tự!');
+      return;
+    }
+
     const inputUser = formData.username.trim();
     const inputEmail = formData.email.trim();
 
     setIsSubmitting(true);
 
     try {
-      // 1. KÉO DỮ LIỆU TỪ MONGODB ĐỂ KIỂM TRA TRÙNG LẶP (Thay cho db.json)
-      const resUsers = await fetch('/api/users');
-      if (!resUsers.ok) {
-        alert("Lỗi kết nối máy chủ. Vui lòng thử lại sau!");
-        setIsSubmitting(false);
-        return;
-      }
-      const dbUsers = await resUsers.json();
-
-      const existInDB = dbUsers.find(
-        (u: any) => u.username === inputUser || u.email === inputEmail
-      );
-
-      // Báo lỗi nếu trùng username hoặc email
-      if (existInDB) {
-        alert("Tên đăng nhập hoặc Email đã được sử dụng trên hệ thống!");
-        setIsSubmitting(false);
-        return;
-      }
-
-      // 2. TẠO USER MỚI NẾU KHÔNG BỊ TRÙNG
-      const newUser = {
-        username: inputUser,
-        email: inputEmail,
-        phone: formData.phone,
-        password: formData.password,
-        role: "0" // 0 là khách hàng bình thường
-      };
-
-      const res = await fetch('/api/users', {
+      const res = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(newUser),
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          full_name: formData.fullname.trim(),
+          username: inputUser,
+          email: inputEmail,
+          phone: formData.phone.trim(),
+          password: formData.password,
+        }),
       });
 
-      if (res.ok) {
-        alert("Đăng ký thành công! Vui lòng đăng nhập.");
-        router.push('/login');
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.user) {
+        setWebAuthSession(data.user, data.token);
+        alert('Đăng ký thành công!');
+        router.push('/');
       } else {
-        const errorData = await res.json();
-        alert(errorData.error || "Đăng ký thất bại!");
+        alert(data?.message || data?.error || 'Đăng ký thất bại!');
       }
     } catch (error) {
-      console.error("Lỗi khi đăng ký:", error);
-      alert("Đã xảy ra lỗi mạng, vui lòng thử lại sau.");
+      console.error('Lỗi khi đăng ký:', error);
+      alert('Đã xảy ra lỗi mạng, vui lòng thử lại sau.');
     }
     setIsSubmitting(false);
   };

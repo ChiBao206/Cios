@@ -7,6 +7,7 @@ import NotifBadge from '../components/NotifBadge';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import FloatingActions from '../components/FloatingActions';
+import { clearWebAuthSession, withAuthHeaders } from '../lib/clientAuth';
 
 export default function NotificationsPage() {
   const { totalItems } = useCart(); // Thêm cái này để lấy số lượng giỏ hàng
@@ -29,9 +30,9 @@ export default function NotificationsPage() {
   }, []);
 
   // Thêm hàm Đăng xuất
-const handleLogout = () => {
+const handleLogout = async () => {
     localStorage.removeItem('camera_bn_cart'); 
-    localStorage.removeItem('currentUser'); 
+    await clearWebAuthSession();
     window.location.href = '/'; 
   };
 
@@ -39,8 +40,8 @@ const handleLogout = () => {
     setIsLoading(true);
     try {
       const [orderRes, supportRes] = await Promise.all([
-        fetch('/api/orders').catch(() => ({ ok: false, json: () => [] })),
-        fetch('/api/supports').catch(() => ({ ok: false, json: () => [] }))
+        fetch('/api/orders', withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
+        fetch('/api/supports', withAuthHeaders()).catch(() => ({ ok: false, json: () => [] }))
       ]);
 
       const orders = orderRes.ok ? await orderRes.json() : [];
