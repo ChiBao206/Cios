@@ -123,7 +123,21 @@ export interface LocationItem {
   name: string;
 }
 
-export type AppLanguage = 'vi' | 'en';
+export type AppLanguage =
+  | 'vi'
+  | 'en'
+  | 'zh'
+  | 'ja'
+  | 'ko'
+  | 'fr'
+  | 'de'
+  | 'es'
+  | 'pt'
+  | 'ru'
+  | 'th'
+  | 'id'
+  | 'hi'
+  | 'ar';
 
 export interface AppPreferences {
   language: AppLanguage;

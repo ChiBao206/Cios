@@ -49,10 +49,16 @@ function MainTabs() {
         tabBarItemStyle: {
           paddingHorizontal: 0,
         },
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: '700',
-        },
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={{ fontSize: 10, fontWeight: '700', color }}
+          >
+            {children}
+          </Text>
+        ),
         tabBarBadgeStyle: {
           fontSize: 10,
           minWidth: 16,

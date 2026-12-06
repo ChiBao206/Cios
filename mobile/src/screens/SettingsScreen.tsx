@@ -1,13 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Linking,
   Modal,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -18,40 +20,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useApp } from '../context/AppContext';
 import { useAppUpdate } from '../components/UpdateChecker';
 import { deleteUserById } from '../services/api';
-import { getLabels } from '../i18n/translations';
+import { DEFAULT_LANGUAGE, LANGUAGE_OPTIONS, getLabels, getLanguageOption } from '../i18n/translations';
 import type { RootStackParamList } from '../navigation/types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
-
-const FAQ_ITEMS_VI = [
-  {
-    q: 'Chính sách bảo hành sản phẩm CIOs Camera như thế nào?',
-    a: 'Tất cả camera và thiết bị mạng chính hãng được bảo hành 24 tháng, hỗ trợ 1 đổi 1 trong 30 ngày đầu nếu có lỗi phần cứng từ nhà sản xuất.',
-  },
-  {
-    q: 'Thời gian lắp đặt tận nơi tại TP.HCM mất bao lâu?',
-    a: 'Đội ngũ kỹ thuật viên CIOs Camera có mặt khảo sát & thi công hỏa tốc trong vòng 2 giờ tại nội thành TP.HCM.',
-  },
-  {
-    q: 'Dữ liệu giỏ hàng và đơn hàng trên App có giống Website không?',
-    a: 'Có. Khi bật đồng bộ Cloud và đăng nhập cùng tài khoản, giỏ hàng, yêu thích, đơn hàng và lịch sử hỗ trợ tự động đồng bộ 2 chiều giữa Web và App.',
-  },
-];
-
-const FAQ_ITEMS_EN = [
-  {
-    q: 'What is the warranty policy at CIOs Camera?',
-    a: 'All genuine cameras and network devices include a 24-month warranty with 1-to-1 replacement within the first 30 days for manufacturing defects.',
-  },
-  {
-    q: 'How fast is on-site installation in Ho Chi Minh City?',
-    a: 'Our technicians arrive within 2 hours for express on-site survey and installation across Ho Chi Minh City.',
-  },
-  {
-    q: 'Does the mobile app sync orders and cart with the website?',
-    a: 'Yes. With Cloud Sync enabled on the same account, your cart, wishlist, orders, and support tickets sync automatically across Web and Mobile.',
-  },
-];
 
 function SettingSwitchRow({
   icon,
@@ -135,12 +107,27 @@ export default function SettingsScreen() {
 
   const labels = getLabels(prefs.language);
   const t = labels.settings;
-  const faqItems = prefs.language === 'en' ? FAQ_ITEMS_EN : FAQ_ITEMS_VI;
+  const faqItems = t.faqItems;
+  const activeLangOption = getLanguageOption(prefs.language);
   const canGoBack = navigation.canGoBack();
 
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showLangModal, setShowLangModal] = useState(false);
+  const [langQuery, setLangQuery] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const filteredLanguages = useMemo(() => {
+    const q = langQuery.trim().toLowerCase();
+    if (!q) return LANGUAGE_OPTIONS;
+    return LANGUAGE_OPTIONS.filter(
+      (item) =>
+        item.nativeName.toLowerCase().includes(q) ||
+        item.viName.toLowerCase().includes(q) ||
+        item.enName.toLowerCase().includes(q) ||
+        item.code.toLowerCase().includes(q)
+    );
+  }, [langQuery]);
 
   useEffect(() => {
     checkForUpdatesNow(true);
@@ -156,41 +143,30 @@ export default function SettingsScreen() {
   const handleDeleteAccount = () => {
     const userId = String(user?._id || user?.id || '');
     if (!userId) return;
-    Alert.alert(
-      prefs.language === 'en' ? 'Delete Account?' : 'Xác nhận xóa tài khoản?',
-      prefs.language === 'en'
-        ? 'Your account and saved preferences will be permanently deleted and cannot be recovered.'
-        : 'Tài khoản của bạn sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể khôi phục. Bạn chắc chắn muốn tiếp tục?',
-      [
-        { text: prefs.language === 'en' ? 'Cancel' : 'Hủy', style: 'cancel' },
-        {
-          text: prefs.language === 'en' ? 'Delete' : 'Xóa vĩnh viễn',
-          style: 'destructive',
-          onPress: async () => {
-            setDeletingAccount(true);
-            try {
-              await deleteUserById(userId);
-              await signOut();
-              Alert.alert(
-                prefs.language === 'en' ? 'Deleted' : 'Đã xóa tài khoản',
-                prefs.language === 'en'
-                  ? 'Your account has been removed.'
-                  : 'Tài khoản đã được xóa khỏi hệ thống.'
-              );
-              if (!isTabScreen && navigation.canGoBack()) {
-                navigation.goBack();
-              } else {
-                navigation.navigate('MainTabs', { screen: 'HomeTab' });
-              }
-            } catch (err) {
-              Alert.alert('Lỗi', err instanceof Error ? err.message : 'Không thể xóa tài khoản.');
-            } finally {
-              setDeletingAccount(false);
+    Alert.alert(t.deleteConfirmTitle, t.deleteConfirmMsg, [
+      { text: labels.common.cancel, style: 'cancel' },
+      {
+        text: labels.common.deleteBtn,
+        style: 'destructive',
+        onPress: async () => {
+          setDeletingAccount(true);
+          try {
+            await deleteUserById(userId);
+            await signOut();
+            Alert.alert(t.deletedTitle, t.deletedMsg);
+            if (!isTabScreen && navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('MainTabs', { screen: 'HomeTab' });
             }
-          },
+          } catch (err) {
+            Alert.alert('Lỗi', err instanceof Error ? err.message : 'Không thể xóa tài khoản.');
+          } finally {
+            setDeletingAccount(false);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   return (
@@ -250,27 +226,56 @@ export default function SettingsScreen() {
         {/* 2. NGÔN NGỮ */}
         <Text style={styles.sectionHeading}>{t.langSectionTitle}</Text>
         <View style={styles.card}>
-          <View style={styles.langRow}>
-            <TouchableOpacity
-              onPress={() => updatePrefs({ language: 'vi' })}
-              style={[styles.langBtn, prefs.language === 'vi' && styles.langBtnActive]}
-            >
-              <Text style={[styles.langBtnText, prefs.language === 'vi' && styles.langBtnTextActive]}>
-                🇻🇳 {t.langVi}
-              </Text>
-              {prefs.language === 'vi' && <Ionicons name="checkmark-circle" size={16} color="#ffffff" />}
-            </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              setLangQuery('');
+              setShowLangModal(true);
+            }}
+            activeOpacity={0.8}
+            style={styles.langTriggerRow}
+          >
+            <View style={styles.langFlagCircle}>
+              <Text style={styles.langFlagEmoji}>{activeLangOption.flag}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Text style={styles.langCurrentName}>{activeLangOption.nativeName}</Text>
+                {activeLangOption.isDefault && (
+                  <View style={styles.defaultLangBadge}>
+                    <Text style={styles.defaultLangBadgeText}>{labels.common.defaultBadge}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={styles.langCurrentSub}>{t.langSupportedCount}</Text>
+            </View>
+            <View style={styles.langChangeBtn}>
+              <Text style={styles.langChangeBtnText}>{labels.common.change}</Text>
+              <Ionicons name="chevron-down" size={14} color="#0284c7" />
+            </View>
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={() => updatePrefs({ language: 'en' })}
-              style={[styles.langBtn, prefs.language === 'en' && styles.langBtnActive]}
-            >
-              <Text style={[styles.langBtnText, prefs.language === 'en' && styles.langBtnTextActive]}>
-                🇬🇧 {t.langEn}
-              </Text>
-              {prefs.language === 'en' && <Ionicons name="checkmark-circle" size={16} color="#ffffff" />}
-            </TouchableOpacity>
-          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.langChipsRow}
+          >
+            {LANGUAGE_OPTIONS.map((item) => {
+              const selected = item.code === prefs.language;
+              return (
+                <TouchableOpacity
+                  key={item.code}
+                  onPress={() => updatePrefs({ language: item.code })}
+                  style={[styles.langChip, selected && styles.langChipActive]}
+                >
+                  <Text style={styles.langChipFlag}>{item.flag}</Text>
+                  <Text style={[styles.langChipText, selected && styles.langChipTextActive]}>
+                    {item.nativeName}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
           <Text style={styles.langHint}>{t.langNote}</Text>
         </View>
 
@@ -510,15 +515,107 @@ export default function SettingsScreen() {
               </TouchableOpacity>
             </View>
             <ScrollView style={{ maxHeight: 340 }}>
-              <Text style={styles.policyText}>
-                1. Thu thập thông tin: CIOs Camera chỉ lưu trữ tên tài khoản, email, số điện thoại và địa chỉ giao hàng nhằm xử lý đơn hàng, bảo hành 24 tháng và hỗ trợ kỹ thuật.{'\n\n'}
-                2. Bảo mật & Quyền riêng tư: Dữ liệu phiên đăng nhập được lưu trên thiết bị và đồng bộ qua kết nối HTTPS tới máy chủ CIOs Camera. Chúng tôi không bán hoặc chia sẻ thông tin cá nhân cho bên thứ ba.{'\n\n'}
-                3. Quyền kiểm soát dữ liệu: Bạn có thể tắt đồng bộ Cloud, xóa bộ nhớ đệm trên thiết bị hoặc xóa vĩnh viễn tài khoản bất kỳ lúc nào ngay trong mục Cài đặt riêng tư này.
-              </Text>
+              <Text style={styles.policyText}>{t.privacyPolicyContent}</Text>
             </ScrollView>
             <TouchableOpacity onPress={() => setShowPrivacyModal(false)} style={styles.modalCloseBtn}>
               <Text style={styles.modalCloseText}>{labels.common.close}</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Chọn Ngôn Ngữ Thế Giới */}
+      <Modal
+        visible={showLangModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLangModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '82%' }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="globe-outline" size={20} color="#0284c7" />
+                <Text style={styles.modalTitle}>{t.langPickerTitle}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowLangModal(false)}>
+                <Ionicons name="close" size={22} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.langSearchWrap}>
+              <Ionicons name="search-outline" size={17} color="#64748b" />
+              <TextInput
+                value={langQuery}
+                onChangeText={setLangQuery}
+                placeholder={labels.common.searchLanguagePlaceholder}
+                placeholderTextColor="#94a3b8"
+                style={styles.langSearchInput}
+              />
+              {langQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setLangQuery('')}>
+                  <Ionicons name="close-circle" size={17} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {prefs.language !== DEFAULT_LANGUAGE && (
+              <TouchableOpacity
+                onPress={() => {
+                  updatePrefs({ language: DEFAULT_LANGUAGE });
+                  setShowLangModal(false);
+                }}
+                style={styles.resetLangBtn}
+              >
+                <Ionicons name="refresh-outline" size={16} color="#0284c7" />
+                <Text style={styles.resetLangText}>{labels.common.resetDefaultLang}</Text>
+              </TouchableOpacity>
+            )}
+
+            <FlatList
+              data={filteredLanguages}
+              keyExtractor={(item) => item.code}
+              style={{ maxHeight: 360 }}
+              showsVerticalScrollIndicator
+              ListEmptyComponent={
+                <Text style={styles.emptyLangText}>{labels.common.noLanguageFound}</Text>
+              }
+              renderItem={({ item }) => {
+                const selected = item.code === prefs.language;
+                return (
+                  <TouchableOpacity
+                    onPress={() => {
+                      updatePrefs({ language: item.code });
+                      setShowLangModal(false);
+                    }}
+                    activeOpacity={0.75}
+                    style={[styles.langModalItem, selected && styles.langModalItemActive]}
+                  >
+                    <Text style={styles.langModalFlag}>{item.flag}</Text>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <Text style={[styles.langModalName, selected && styles.langModalNameActive]}>
+                          {item.nativeName}
+                        </Text>
+                        {item.isDefault && (
+                          <View style={styles.defaultLangBadge}>
+                            <Text style={styles.defaultLangBadgeText}>{labels.common.defaultBadge}</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.langModalSub}>
+                        {item.viName} • {item.enName} ({item.code.toUpperCase()})
+                      </Text>
+                    </View>
+                    {selected ? (
+                      <Ionicons name="checkmark-circle" size={20} color="#0284c7" />
+                    ) : (
+                      <Ionicons name="ellipse-outline" size={20} color="#cbd5e1" />
+                    )}
+                  </TouchableOpacity>
+                );
+              }}
+            />
           </View>
         </View>
       </Modal>
@@ -608,26 +705,120 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
   rowSub: { fontSize: 12, color: '#64748b', marginTop: 2, lineHeight: 17 },
   divider: { height: 1, backgroundColor: '#e2e8f0' },
-  langRow: { flexDirection: 'row', gap: 10, paddingVertical: 8 },
-  langBtn: {
-    flex: 1,
+  langTriggerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
+    gap: 12,
+    paddingVertical: 8,
+  },
+  langFlagCircle: {
+    width: 40,
+    height: 40,
     borderRadius: 12,
+    backgroundColor: '#e0f2fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langFlagEmoji: { fontSize: 21 },
+  langCurrentName: { fontSize: 14.5, fontWeight: '800', color: '#0c4a6e' },
+  langCurrentSub: { fontSize: 11.5, color: '#64748b', marginTop: 2 },
+  defaultLangBadge: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  defaultLangBadgeText: { fontSize: 10.5, fontWeight: '800', color: '#15803d' },
+  langChangeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#f0f9ff',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  langChangeBtnText: { fontSize: 12, fontWeight: '800', color: '#0284c7' },
+  langChipsRow: {
+    gap: 8,
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
+  langChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: '#cbd5e1',
     backgroundColor: '#f8fafc',
   },
-  langBtnActive: {
+  langChipActive: {
     backgroundColor: '#0284c7',
     borderColor: '#0284c7',
   },
-  langBtnText: { fontSize: 13.5, fontWeight: '700', color: '#334155' },
-  langBtnTextActive: { color: '#ffffff' },
-  langHint: { fontSize: 12, color: '#64748b', paddingBottom: 6 },
+  langChipFlag: { fontSize: 14 },
+  langChipText: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
+  langChipTextActive: { color: '#ffffff' },
+  langHint: { fontSize: 11.5, color: '#64748b', paddingBottom: 6 },
+  langSearchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  langSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#0f172a',
+    paddingVertical: 0,
+  },
+  resetLangBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#e0f2fe',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  resetLangText: { fontSize: 12.5, fontWeight: '800', color: '#0284c7' },
+  emptyLangText: {
+    textAlign: 'center',
+    color: '#64748b',
+    fontSize: 13,
+    paddingVertical: 20,
+  },
+  langModalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    marginBottom: 8,
+  },
+  langModalItemActive: {
+    borderColor: '#0284c7',
+    backgroundColor: '#f0f9ff',
+  },
+  langModalFlag: { fontSize: 22 },
+  langModalName: { fontSize: 14, fontWeight: '800', color: '#0f172a' },
+  langModalNameActive: { color: '#0284c7' },
+  langModalSub: { fontSize: 11.5, color: '#64748b', marginTop: 1 },
   faqHeading: { fontSize: 13, fontWeight: '800', color: '#0c4a6e', marginTop: 10, marginBottom: 4 },
   faqItem: {
     backgroundColor: '#f8fafc',

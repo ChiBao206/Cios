@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { Image } from 'expo-image';
 import type { AppPreferences, CartItem, Product, User } from '../types';
+import { DEFAULT_LANGUAGE, isValidLanguage } from '../i18n/translations';
 import {
   clearCatalogCaches,
   fetchAllOrders,
@@ -19,7 +20,7 @@ const USER_STORAGE_KEY = 'cios_current_user';
 const LAST_READ_NOTIFS_KEY = 'cios_last_read_notifs';
 const PREFS_STORAGE_KEY = 'cios_app_preferences';
 const DEFAULT_PREFS: AppPreferences = {
-  language: 'vi',
+  language: DEFAULT_LANGUAGE,
   notifyOrders: true,
   notifyPromotions: true,
   notifySupportReplies: true,
@@ -174,9 +175,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(USER_STORAGE_KEY),
           AsyncStorage.getItem(PREFS_STORAGE_KEY).catch(() => null),
         ]);
-        const parsedPrefs: AppPreferences = storedPrefsRaw
-          ? { ...DEFAULT_PREFS, ...(JSON.parse(storedPrefsRaw) as Partial<AppPreferences>) }
-          : DEFAULT_PREFS;
+        const parsedRaw = storedPrefsRaw ? (JSON.parse(storedPrefsRaw) as Partial<AppPreferences>) : {};
+        const parsedPrefs: AppPreferences = {
+          ...DEFAULT_PREFS,
+          ...parsedRaw,
+          language: isValidLanguage(parsedRaw.language) ? parsedRaw.language : DEFAULT_LANGUAGE,
+        };
         setPrefs(parsedPrefs);
         const parsedUser = storedUser ? (JSON.parse(storedUser) as User) : null;
         setUser(parsedUser);
