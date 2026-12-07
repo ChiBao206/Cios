@@ -114,37 +114,9 @@ const HomeListHeader = memo(function HomeListHeader({
 }: HomeListHeaderProps) {
   return (
     <View>
-      {isSaleDay && (
-        <View style={styles.saleBanner}>
-          <Ionicons name="flame" size={20} color="#fde047" />
-          <Text style={styles.saleBannerText}>
-            NGÀY VÀNG KHUYẾN MÃI: Tự động giảm thêm {saleDiscount}% cho mọi đơn hàng hôm nay!
-          </Text>
-        </View>
-      )}
-
-      <View style={styles.heroCard}>
-        <View style={styles.heroPill}>
-          <Ionicons name="shield-checkmark" size={14} color="#bae6fd" />
-          <Text style={styles.heroPillText}>{homeLabels.heroTag}</Text>
-        </View>
-        <Text style={styles.heroTitle}>{homeLabels.heroTitle}</Text>
-        <Text style={styles.heroSub}>
-          Camera 4K Ultra HD, thiết bị mạng chuyên dụng, bảo hành 24 tháng 1 đổi 1.
-        </Text>
-        <View style={styles.heroActions}>
-          <TouchableOpacity onPress={onGoContact} style={styles.heroPrimaryBtn}>
-            <Ionicons name="call" size={14} color="#0c4a6e" />
-            <Text style={styles.heroPrimaryText}>{homeLabels.consultBtn}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={onGoProjects} style={styles.heroOutlineBtn}>
-            <Text style={styles.heroOutlineText}>{homeLabels.projectsBtn}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
+      {/* Shopee / TikTok Top Search Bar */}
       <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color="#64748b" />
+        <Ionicons name="search" size={18} color="#ee4d2d" />
         <TextInput
           value={searchText}
           onChangeText={onChangeSearch}
@@ -159,6 +131,9 @@ const HomeListHeader = memo(function HomeListHeader({
             <Ionicons name="close-circle" size={18} color="#94a3b8" />
           </TouchableOpacity>
         )}
+        <TouchableOpacity onPress={onSubmitSearch} style={styles.searchSubmitBtn}>
+          <Ionicons name="arrow-forward" size={14} color="#ffffff" />
+        </TouchableOpacity>
       </View>
 
       {showHistory && searchHistory.length > 0 && (
@@ -185,30 +160,73 @@ const HomeListHeader = memo(function HomeListHeader({
         </View>
       )}
 
+      {isSaleDay && (
+        <View style={styles.saleBanner}>
+          <Ionicons name="flame" size={18} color="#fde047" />
+          <Text style={styles.saleBannerText}>
+            NGÀY VÀNG KHUYẾN MÃI: Giảm thêm {saleDiscount}% cho mọi đơn hàng hôm nay!
+          </Text>
+        </View>
+      )}
+
+      <View style={styles.heroCard}>
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroPill}>
+            <Ionicons name="shield-checkmark" size={13} color="#fde047" />
+            <Text style={styles.heroPillText}>{homeLabels.heroTag}</Text>
+          </View>
+          <View style={styles.heroLivePill}>
+            <View style={styles.heroLiveDot} />
+            <Text style={styles.heroLiveText}>MALL</Text>
+          </View>
+        </View>
+        <Text style={styles.heroTitle}>{homeLabels.heroTitle}</Text>
+        <Text style={styles.heroSub}>
+          Camera 4K Ultra HD, thiết bị mạng chuyên dụng, bảo hành 24 tháng 1 đổi 1.
+        </Text>
+        <View style={styles.heroActions}>
+          <TouchableOpacity onPress={onGoContact} style={styles.heroPrimaryBtn}>
+            <Ionicons name="call" size={14} color="#ffffff" />
+            <Text style={styles.heroPrimaryText}>{homeLabels.consultBtn}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={onGoProjects} style={styles.heroOutlineBtn}>
+            <Text style={styles.heroOutlineText}>{homeLabels.projectsBtn}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {vouchers.length > 0 && (
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionLabel}>{homeLabels.voucherWarehouse}</Text>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionAccent} />
+            <Text style={styles.sectionLabel}>{homeLabels.voucherWarehouse}</Text>
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
             {vouchers.map((v) => {
               const saved = savedVoucherCodes.includes(v.code.toUpperCase());
               return (
                 <View key={v._id || v.code} style={styles.voucherCard}>
-                  <View style={styles.voucherTop}>
-                    <Ionicons name="ticket" size={16} color="#e11d48" />
-                    <Text style={styles.voucherCode}>{v.code}</Text>
+                  <View style={styles.voucherStub}>
+                    <Text style={styles.voucherStubPct}>-{v.discountPercent || 0}%</Text>
+                    <Text style={styles.voucherStubTag}>VOUCHER</Text>
                   </View>
-                  <Text style={styles.voucherDesc}>
-                    -{v.discountPercent || 0}% ({formatCurrency(v.minOrderValue || 0)}+)
-                  </Text>
-                  <TouchableOpacity
-                    disabled={saved}
-                    onPress={() => onSaveVoucher(v.code)}
-                    style={[styles.voucherSaveBtn, saved && styles.voucherSavedBtn]}
-                  >
-                    <Text style={styles.voucherSaveText}>
-                      {saved ? homeLabels.savedCode : homeLabels.saveCode}
+                  <View style={styles.voucherBody}>
+                    <Text style={styles.voucherCode} numberOfLines={1}>
+                      {v.code}
                     </Text>
-                  </TouchableOpacity>
+                    <Text style={styles.voucherDesc} numberOfLines={1}>
+                      Đơn từ {formatCurrency(v.minOrderValue || 0)}
+                    </Text>
+                    <TouchableOpacity
+                      disabled={saved}
+                      onPress={() => onSaveVoucher(v.code)}
+                      style={[styles.voucherSaveBtn, saved && styles.voucherSavedBtn]}
+                    >
+                      <Text style={[styles.voucherSaveText, saved && styles.voucherSavedText]}>
+                        {saved ? homeLabels.savedCode : homeLabels.saveCode}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               );
             })}
@@ -218,34 +236,51 @@ const HomeListHeader = memo(function HomeListHeader({
 
       {hotProducts.length > 0 && (
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionLabel}>{homeLabels.topSelling}</Text>
+          <View style={styles.flashHeaderRow}>
+            <View style={styles.flashBadge}>
+              <Ionicons name="flash" size={13} color="#fde047" />
+              <Text style={styles.flashBadgeText}>FLASH SALE</Text>
+            </View>
+            <Text style={styles.sectionLabel}>{homeLabels.topSelling}</Text>
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-            {hotProducts.map((item) => (
+            {hotProducts.map((item, idx) => (
               <TouchableOpacity
                 key={`hot-${getProductKey(item)}`}
                 onPress={() => onOpenProduct(item)}
                 style={styles.hotCard}
               >
-                <Image
-                  source={{ uri: getProductImage(item) }}
-                  style={styles.hotImg}
-                  contentFit="contain"
-                  cachePolicy="memory-disk"
-                />
+                <View style={styles.hotImgWrap}>
+                  <Image
+                    source={{ uri: getProductImage(item) }}
+                    style={styles.hotImg}
+                    contentFit="contain"
+                    cachePolicy="memory-disk"
+                  />
+                  <View style={styles.hotRankBadge}>
+                    <Text style={styles.hotRankText}>TOP {idx + 1}</Text>
+                  </View>
+                </View>
                 <Text style={styles.hotName} numberOfLines={2}>
                   {item.name}
                 </Text>
                 <Text style={styles.hotPrice}>{formatCurrency(item.price)}</Text>
-                <Text style={styles.hotSold}>
-                  {homeLabels.soldPrefix} {item.sold || 0}
-                </Text>
+                <View style={styles.hotSoldPill}>
+                  <Ionicons name="flame" size={11} color="#ee4d2d" />
+                  <Text style={styles.hotSold}>
+                    {homeLabels.soldPrefix} {item.sold || 0}
+                  </Text>
+                </View>
               </TouchableOpacity>
             ))}
           </ScrollView>
         </View>
       )}
 
-      <Text style={styles.sectionLabel}>{homeLabels.categories}</Text>
+      <View style={styles.sectionHeaderRow}>
+        <View style={styles.sectionAccent} />
+        <Text style={styles.sectionLabel}>{homeLabels.categories}</Text>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
         <TouchableOpacity
           onPress={() => onSelectCat('all')}
@@ -310,7 +345,7 @@ const HomeListHeader = memo(function HomeListHeader({
                         : 'apps-outline'
                 }
                 size={13}
-                color={active ? '#ffffff' : '#0369a1'}
+                color={active ? '#ffffff' : '#475569'}
               />
               <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
                 {homeLabels[opt.labelKey]}
@@ -321,7 +356,10 @@ const HomeListHeader = memo(function HomeListHeader({
       </ScrollView>
 
       <View style={styles.listHeader}>
-        <Text style={styles.sectionTitle}>{homeLabels.allProducts} ({filteredCount})</Text>
+        <View style={styles.sectionHeaderRow}>
+          <View style={styles.sectionAccent} />
+          <Text style={styles.sectionTitle}>{homeLabels.allProducts} ({filteredCount})</Text>
+        </View>
       </View>
     </View>
   );
@@ -339,6 +377,7 @@ export default function HomeScreen() {
     savedVoucherCodes,
     saveVoucherCode,
     prefs,
+    isOffline,
     searchHistory,
     recordSearchTerm,
     clearSearchHistory,
@@ -515,14 +554,19 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Top Navigation Header */}
+      {/* TikTok / Shopee Dark Obsidian Top Bar */}
       <View style={styles.topHeader}>
         <View style={styles.brandRow}>
           <View style={styles.brandIcon}>
-            <Ionicons name="videocam" size={20} color="#ffffff" />
+            <Ionicons name="videocam" size={19} color="#ffffff" />
           </View>
           <View>
-            <Text style={styles.brandName}>CIOs Camera</Text>
+            <View style={styles.brandTitleRow}>
+              <Text style={styles.brandName}>CIOs Camera</Text>
+              <View style={styles.mallBadge}>
+                <Text style={styles.mallBadgeText}>Mall</Text>
+              </View>
+            </View>
             <Text style={styles.brandTag}>Security & Smart Solutions</Text>
           </View>
         </View>
@@ -530,12 +574,12 @@ export default function HomeScreen() {
         <View style={styles.headerRight}>
           {isAdmin && (
             <TouchableOpacity onPress={() => navigation.navigate('Admin')} style={styles.adminPill}>
-              <Ionicons name="shield" size={14} color="#ffffff" />
-              <Text style={styles.adminPillText}>Admin</Text>
+              <Ionicons name="storefront" size={13} color="#ffffff" />
+              <Text style={styles.adminPillText}>Seller</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity onPress={() => navigation.navigate('Notifications')} style={styles.headerIconBtn}>
-            <Ionicons name="notifications-outline" size={22} color="#0c4a6e" />
+            <Ionicons name="notifications-outline" size={22} color="#ffffff" />
             {unreadNotifCount > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{unreadNotifCount > 99 ? '99+' : unreadNotifCount}</Text>
@@ -546,7 +590,7 @@ export default function HomeScreen() {
             onPress={() => navigation.navigate('MainTabs', { screen: 'CartTab' })}
             style={styles.headerIconBtn}
           >
-            <Ionicons name="cart-outline" size={23} color="#0c4a6e" />
+            <Ionicons name="cart-outline" size={23} color="#ffffff" />
             {totalCartItems > 0 && (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{totalCartItems > 99 ? '99+' : totalCartItems}</Text>
@@ -557,121 +601,132 @@ export default function HomeScreen() {
             onPress={() => navigation.navigate('MainTabs', { screen: 'SettingsTab' })}
             style={styles.headerIconBtn}
           >
-            <Ionicons name="settings-outline" size={22} color="#0c4a6e" />
+            <Ionicons name="settings-outline" size={21} color="#e2e8f0" />
             {Boolean(availableUpdate) && <View style={styles.settingsDot} />}
           </TouchableOpacity>
         </View>
       </View>
 
-      <OfflineNotice />
+      <View style={styles.contentBody}>
+        <OfflineNotice />
 
-      {loading && products.length === 0 ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color="#0284c7" />
-          <Text style={styles.loadingText}>Đang tải danh sách thiết bị...</Text>
+        {loading && products.length === 0 ? (
+          <View style={styles.centerBox}>
+            <ActivityIndicator size="large" color="#ee4d2d" />
+            <Text style={styles.loadingText}>Đang tải danh sách thiết bị...</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={filteredProducts}
+            keyExtractor={keyExtractor}
+            numColumns={2}
+            columnWrapperStyle={styles.columnWrapper}
+            contentContainerStyle={styles.listContent}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS === 'android'}
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              <HomeListHeader
+                isSaleDay={isSaleDay}
+                saleDiscount={settings.saleDiscount}
+                searchText={searchText}
+                onChangeSearch={setSearchText}
+                onSubmitSearch={handleSubmitSearch}
+                showHistory={prefs.saveSearchHistory}
+                searchHistory={searchHistory}
+                onPickHistory={handlePickHistory}
+                onClearHistory={clearSearchHistory}
+                vouchers={vouchers}
+                savedVoucherCodes={savedVoucherCodes}
+                onSaveVoucher={handleSaveVoucher}
+                hotProducts={hotProducts}
+                onOpenProduct={handleOpenProduct}
+                categories={categories}
+                selectedCat={selectedCat}
+                onSelectCat={setSelectedCat}
+                priceRange={priceRange}
+                onSelectPriceRange={setPriceRange}
+                sortBy={sortBy}
+                onSelectSort={setSortBy}
+                filteredCount={filteredProducts.length}
+                onGoContact={handleGoContact}
+                onGoProjects={handleGoProjects}
+                homeLabels={homeLabels}
+              />
+            }
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#ee4d2d']} />
+            }
+            renderItem={renderProductItem}
+            ListEmptyComponent={
+              <View style={styles.emptyBox}>
+                <Ionicons name="search-outline" size={44} color="#94a3b8" />
+                <Text style={styles.emptyText}>Không tìm thấy sản phẩm phù hợp.</Text>
+              </View>
+            }
+          />
+        )}
+
+        {/* Floating Hotline & Zalo Quick Buttons */}
+        <View style={styles.floatingBox}>
+          {!isOffline && (
+            <TouchableOpacity
+              onPress={() => Linking.openURL('https://zalo.me/0971024173')}
+              style={[styles.floatCircle, { backgroundColor: '#0284c7' }]}
+            >
+              <Ionicons name="chatbubble-ellipses" size={20} color="#ffffff" />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={() => Linking.openURL('tel:0971024173')}
+            style={[styles.floatCircle, { backgroundColor: '#10b981' }]}
+          >
+            <Ionicons name="call" size={20} color="#ffffff" />
+          </TouchableOpacity>
         </View>
-      ) : (
-        <FlatList
-          data={filteredProducts}
-          keyExtractor={keyExtractor}
-          numColumns={2}
-          columnWrapperStyle={styles.columnWrapper}
-          contentContainerStyle={styles.listContent}
-          initialNumToRender={8}
-          maxToRenderPerBatch={8}
-          windowSize={5}
-          removeClippedSubviews={Platform.OS === 'android'}
-          keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            <HomeListHeader
-              isSaleDay={isSaleDay}
-              saleDiscount={settings.saleDiscount}
-              searchText={searchText}
-              onChangeSearch={setSearchText}
-              onSubmitSearch={handleSubmitSearch}
-              showHistory={prefs.saveSearchHistory}
-              searchHistory={searchHistory}
-              onPickHistory={handlePickHistory}
-              onClearHistory={clearSearchHistory}
-              vouchers={vouchers}
-              savedVoucherCodes={savedVoucherCodes}
-              onSaveVoucher={handleSaveVoucher}
-              hotProducts={hotProducts}
-              onOpenProduct={handleOpenProduct}
-              categories={categories}
-              selectedCat={selectedCat}
-              onSelectCat={setSelectedCat}
-              priceRange={priceRange}
-              onSelectPriceRange={setPriceRange}
-              sortBy={sortBy}
-              onSelectSort={setSortBy}
-              filteredCount={filteredProducts.length}
-              onGoContact={handleGoContact}
-              onGoProjects={handleGoProjects}
-              homeLabels={homeLabels}
-            />
-          }
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={['#0284c7']} />
-          }
-          renderItem={renderProductItem}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Ionicons name="search-outline" size={44} color="#94a3b8" />
-              <Text style={styles.emptyText}>Không tìm thấy sản phẩm phù hợp.</Text>
-            </View>
-          }
-        />
-      )}
-
-      {/* Floating Hotline & Zalo Quick Buttons */}
-      <View style={styles.floatingBox}>
-        <TouchableOpacity
-          onPress={() => Linking.openURL('https://zalo.me/0971024173')}
-          style={[styles.floatCircle, { backgroundColor: '#0284c7' }]}
-        >
-          <Ionicons name="chatbubble-ellipses" size={20} color="#ffffff" />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => Linking.openURL('tel:0971024173')}
-          style={[styles.floatCircle, { backgroundColor: '#10b981' }]}
-        >
-          <Ionicons name="call" size={20} color="#ffffff" />
-        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#f0f9ff' },
+  safeArea: { flex: 1, backgroundColor: '#0f172a' },
+  contentBody: { flex: 1, backgroundColor: '#f5f6f8' },
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0f2fe',
+    backgroundColor: '#0f172a',
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   brandIcon: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 10,
-    backgroundColor: '#0284c7',
+    backgroundColor: '#ee4d2d',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandName: { fontSize: 16.5, fontWeight: '800', color: '#0c4a6e' },
-  brandTag: { fontSize: 10.5, color: '#64748b', fontWeight: '600' },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  brandTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  brandName: { fontSize: 16, fontWeight: '900', color: '#ffffff' },
+  mallBadge: {
+    backgroundColor: '#d0011b',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+  },
+  mallBadgeText: { color: '#ffffff', fontSize: 9.5, fontWeight: '900', textTransform: 'uppercase' },
+  brandTag: { fontSize: 10, color: '#94a3b8', fontWeight: '600' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   adminPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#7c3aed',
+    backgroundColor: '#fe2c55',
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 999,
@@ -685,15 +740,15 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#ef4444',
+    backgroundColor: '#fe2c55',
     borderWidth: 1.5,
-    borderColor: '#ffffff',
+    borderColor: '#0f172a',
   },
   badge: {
     position: 'absolute',
     top: -1,
     right: -2,
-    backgroundColor: '#ef4444',
+    backgroundColor: '#fe2c55',
     minWidth: 17,
     height: 17,
     borderRadius: 9,
@@ -701,131 +756,204 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     borderWidth: 1.5,
-    borderColor: '#ffffff',
+    borderColor: '#0f172a',
   },
   badgeText: { color: '#ffffff', fontSize: 9.5, fontWeight: '800' },
-  listContent: { padding: 14, paddingBottom: 80 },
-  columnWrapper: { gap: 12 },
+  listContent: { padding: 12, paddingBottom: 80 },
+  columnWrapper: { gap: 10 },
   saleBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#e11d48',
-    padding: 10,
-    borderRadius: 12,
+    backgroundColor: '#d0011b',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  saleBannerText: { flex: 1, color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  heroCard: {
+    backgroundColor: '#0f172a',
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 12,
   },
-  saleBannerText: { flex: 1, color: '#ffffff', fontSize: 12.5, fontWeight: '800' },
-  heroCard: {
-    backgroundColor: '#0c4a6e',
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 14,
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
   heroPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
     borderRadius: 999,
-    marginBottom: 10,
   },
-  heroPillText: { color: '#e0f2fe', fontSize: 11, fontWeight: '700' },
-  heroTitle: { fontSize: 21, fontWeight: '900', color: '#ffffff', marginBottom: 6 },
-  heroSub: { fontSize: 13, lineHeight: 19, color: '#bae6fd', marginBottom: 14 },
+  heroPillText: { color: '#f8fafc', fontSize: 10.5, fontWeight: '700' },
+  heroLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#d0011b',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 4,
+  },
+  heroLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#fde047' },
+  heroLiveText: { color: '#ffffff', fontSize: 9.5, fontWeight: '900' },
+  heroTitle: { fontSize: 19.5, fontWeight: '900', color: '#ffffff', marginBottom: 4 },
+  heroSub: { fontSize: 12.5, lineHeight: 18, color: '#cbd5e1', marginBottom: 12 },
   heroActions: { flexDirection: 'row', gap: 10 },
   heroPrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#ee4d2d',
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 8,
   },
-  heroPrimaryText: { color: '#0c4a6e', fontWeight: '800', fontSize: 12.5 },
+  heroPrimaryText: { color: '#ffffff', fontWeight: '800', fontSize: 12.5 },
   heroOutlineBtn: {
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.4)',
+    borderColor: 'rgba(255,255,255,0.3)',
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 8,
   },
-  heroOutlineText: { color: '#ffffff', fontWeight: '700', fontSize: 12.5 },
+  heroOutlineText: { color: '#f8fafc', fontWeight: '700', fontSize: 12.5 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#bae6fd',
+    borderWidth: 1.5,
+    borderColor: '#ee4d2d',
     borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 46,
+    paddingLeft: 12,
+    paddingRight: 6,
+    height: 44,
     gap: 8,
-    marginBottom: 14,
+    marginBottom: 12,
   },
-  searchInput: { flex: 1, fontSize: 14, color: '#0f172a' },
+  searchInput: { flex: 1, fontSize: 13.5, color: '#0f172a' },
+  searchSubmitBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: '#ee4d2d',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionBlock: { marginBottom: 8 },
-  sectionLabel: { fontSize: 13.5, fontWeight: '800', color: '#0c4a6e', marginBottom: 8 },
-  chipsScroll: { gap: 10, paddingBottom: 10 },
-  voucherCard: {
-    width: 195,
-    backgroundColor: '#fff1f2',
-    borderWidth: 1,
-    borderColor: '#fecdd3',
-    borderRadius: 14,
-    padding: 12,
-    gap: 6,
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 8 },
+  sectionAccent: { width: 4, height: 15, borderRadius: 2, backgroundColor: '#ee4d2d' },
+  sectionLabel: { fontSize: 13.5, fontWeight: '800', color: '#0f172a' },
+  flashHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  flashBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#ee4d2d',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 5,
   },
-  voucherTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  voucherCode: { fontSize: 14, fontWeight: '900', color: '#be123c' },
-  voucherDesc: { fontSize: 12, color: '#475569' },
+  flashBadgeText: { color: '#ffffff', fontSize: 11, fontWeight: '900', letterSpacing: 0.4 },
+  chipsScroll: { gap: 8, paddingBottom: 10 },
+  voucherCard: {
+    width: 215,
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#fed7aa',
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  voucherStub: {
+    width: 68,
+    backgroundColor: '#ee4d2d',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRightWidth: 1.5,
+    borderStyle: 'dashed',
+    borderRightColor: '#ffffff',
+  },
+  voucherStubPct: { color: '#ffffff', fontSize: 16, fontWeight: '900' },
+  voucherStubTag: { color: '#ffedd5', fontSize: 8.5, fontWeight: '800', marginTop: 2 },
+  voucherBody: { flex: 1, padding: 9, justifyContent: 'space-between', gap: 3 },
+  voucherCode: { fontSize: 13, fontWeight: '900', color: '#0f172a' },
+  voucherDesc: { fontSize: 11, color: '#64748b' },
   voucherSaveBtn: {
     alignSelf: 'flex-start',
-    backgroundColor: '#e11d48',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 8,
+    backgroundColor: '#ee4d2d',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 5,
+    marginTop: 2,
   },
-  voucherSavedBtn: { backgroundColor: '#94a3b8' },
-  voucherSaveText: { color: '#ffffff', fontSize: 11.5, fontWeight: '700' },
+  voucherSavedBtn: { backgroundColor: '#f1f5f9' },
+  voucherSaveText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  voucherSavedText: { color: '#94a3b8' },
   hotCard: {
-    width: 145,
+    width: 140,
     backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 10,
+    borderRadius: 10,
+    padding: 8,
     borderWidth: 1,
-    borderColor: '#bae6fd',
+    borderColor: '#f1f5f9',
+    gap: 5,
+  },
+  hotImgWrap: { position: 'relative' },
+  hotImg: { width: '100%', height: 92, backgroundColor: '#f8fafc', borderRadius: 7 },
+  hotRankBadge: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    backgroundColor: '#fe2c55',
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+  },
+  hotRankText: { color: '#ffffff', fontSize: 8.5, fontWeight: '900' },
+  hotName: { fontSize: 12, fontWeight: '600', color: '#0f172a', minHeight: 32 },
+  hotPrice: { fontSize: 13.5, fontWeight: '900', color: '#ee4d2d' },
+  hotSoldPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
-  },
-  hotImg: { width: '100%', height: 90, backgroundColor: '#f8fafc', borderRadius: 8 },
-  hotName: { fontSize: 12.5, fontWeight: '700', color: '#0f172a', minHeight: 34 },
-  hotPrice: { fontSize: 13.5, fontWeight: '800', color: '#e11d48' },
-  hotSold: { fontSize: 11, color: '#0284c7', fontWeight: '600' },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    backgroundColor: '#fff7ed',
     borderRadius: 999,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+  },
+  hotSold: { fontSize: 10.5, color: '#ee4d2d', fontWeight: '700' },
+  chip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 8,
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#e2e8f0',
   },
-  chipActive: { backgroundColor: '#0284c7', borderColor: '#0284c7' },
+  chipActive: { backgroundColor: '#ee4d2d', borderColor: '#ee4d2d' },
   chipText: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
   chipTextActive: { color: '#ffffff' },
   priceChip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: '#e0f2fe',
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#bae6fd',
+    borderColor: '#e2e8f0',
   },
-  priceChipActive: { backgroundColor: '#0c4a6e', borderColor: '#0c4a6e' },
-  priceChipText: { fontSize: 12, fontWeight: '600', color: '#0369a1' },
+  priceChipActive: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+  priceChipText: { fontSize: 12, fontWeight: '600', color: '#475569' },
   priceChipTextActive: { color: '#ffffff' },
   sortChip: {
     flexDirection: 'row',
@@ -833,13 +961,13 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#bae6fd',
+    borderColor: '#e2e8f0',
     backgroundColor: '#ffffff',
   },
-  sortChipActive: { backgroundColor: '#0284c7', borderColor: '#0284c7' },
-  sortChipText: { fontSize: 12, fontWeight: '700', color: '#0369a1' },
+  sortChipActive: { backgroundColor: '#ee4d2d', borderColor: '#ee4d2d' },
+  sortChipText: { fontSize: 12, fontWeight: '700', color: '#475569' },
   sortChipTextActive: { color: '#ffffff' },
   historyBlock: { marginBottom: 8 },
   historyHeader: {
@@ -851,16 +979,16 @@ const styles = StyleSheet.create({
   historyLabel: { fontSize: 12, fontWeight: '700', color: '#64748b' },
   historyClear: { fontSize: 12, fontWeight: '700', color: '#ef4444' },
   historyChip: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    paddingHorizontal: 11,
+    borderColor: '#e2e8f0',
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
   historyChipText: { fontSize: 12, color: '#334155', fontWeight: '600' },
-  listHeader: { marginTop: 4, marginBottom: 10 },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0c4a6e' },
+  listHeader: { marginTop: 2, marginBottom: 4 },
+  sectionTitle: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   loadingText: { color: '#475569', fontSize: 14, fontWeight: '600' },
   emptyBox: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 8 },
