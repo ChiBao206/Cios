@@ -64,7 +64,7 @@ function ProductCard({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           style={styles.favBtn}
         >
-          <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={16} color={isFav ? '#fe2c55' : '#64748b'} />
+          <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={16} color={isFav ? '#ef4444' : '#64748b'} />
         </TouchableOpacity>
       </View>
 
@@ -116,11 +116,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
     overflow: 'hidden',
-    shadowColor: '#0f172a',
+    shadowColor: '#0284c7',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.07,
     shadowRadius: 8,
     elevation: 2,
     marginBottom: 10,
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   mallBadge: {
-    backgroundColor: '#d0011b',
+    backgroundColor: '#0284c7',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    backgroundColor: 'rgba(12, 74, 110, 0.85)',
     paddingHorizontal: 6,
     paddingVertical: 2.5,
     borderRadius: 4,
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 15.5,
     fontWeight: '900',
-    color: '#ee4d2d',
+    color: '#e11d48',
   },
   oldPrice: {
     fontSize: 10.5,
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: '#ee4d2d',
+    backgroundColor: '#0284c7',
     borderRadius: 9,
     paddingVertical: 8,
   },

@@ -37,8 +37,8 @@ import type { RootStackParamList } from '../navigation/types';
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 const STATUS_META: Record<string, { bg: string; fg: string; label: string }> = {
-  pending: { bg: '#fff7ed', fg: '#ee4d2d', label: 'Chờ xác nhận' },
-  shipping: { bg: '#e0f2fe', fg: '#0284c7', label: 'Đang giao hàng' },
+  pending: { bg: '#e0f2fe', fg: '#0284c7', label: 'Chờ xác nhận' },
+  shipping: { bg: '#dbeafe', fg: '#1d4ed8', label: 'Đang giao hàng' },
   done: { bg: '#dcfce7', fg: '#059669', label: 'Hoàn thành' },
   cancelled: { bg: '#fef2f2', fg: '#ef4444', label: 'Đã hủy' },
 };
@@ -269,7 +269,7 @@ export default function ProfileScreen() {
       style={styles.versionCard}
     >
       <View style={styles.settingsLeadIcon}>
-        <Ionicons name="settings" size={19} color="#ee4d2d" />
+        <Ionicons name="settings" size={19} color="#0284c7" />
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -303,7 +303,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
           <View style={styles.guestAvatarWrap}>
-            <Ionicons name="person" size={38} color="#ee4d2d" />
+            <Ionicons name="person" size={38} color="#0284c7" />
           </View>
           <Text style={styles.guestHeroTitle}>{labels.profile.guestTitle}</Text>
           <Text style={styles.guestHeroSub}>
@@ -332,7 +332,7 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollWrap}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={loadAccountData} colors={['#ee4d2d']} />
+          <RefreshControl refreshing={loading} onRefresh={loadAccountData} colors={['#0284c7']} />
         }
       >
         {/* TikTok Shop / Shopee Member Banner */}
@@ -410,10 +410,10 @@ export default function ProfileScreen() {
         <View style={styles.bodyPadding}>
           <View style={styles.walletStrip}>
             {[
-              { label: 'Đơn mua', count: orders.length, tab: 'orders' as const, icon: 'bag-handle-outline' as const, color: '#ee4d2d' },
-              { label: 'Yêu thích', count: favorites.length, tab: 'favorites' as const, icon: 'heart-outline' as const, color: '#fe2c55' },
+              { label: 'Đơn mua', count: orders.length, tab: 'orders' as const, icon: 'bag-handle-outline' as const, color: '#0284c7' },
+              { label: 'Yêu thích', count: favorites.length, tab: 'favorites' as const, icon: 'heart-outline' as const, color: '#ef4444' },
               { label: 'Voucher', count: savedVoucherCodes.length, tab: 'orders' as const, icon: 'ticket-outline' as const, color: '#f59e0b' },
-              { label: 'Hỗ trợ', count: supports.length, tab: 'support' as const, icon: 'chatbubbles-outline' as const, color: '#0284c7' },
+              { label: 'Hỗ trợ', count: supports.length, tab: 'support' as const, icon: 'chatbubbles-outline' as const, color: '#0c4a6e' },
             ].map((item) => (
               <TouchableOpacity
                 key={item.label}
@@ -444,12 +444,12 @@ export default function ProfileScreen() {
                 <Text style={styles.sellerSub}>Quản lý đơn hàng, doanh thu, kho sản phẩm & hỗ trợ</Text>
               </View>
               <View style={styles.sellerArrow}>
-                <Ionicons name="chevron-forward" size={18} color="#0f172a" />
+                <Ionicons name="chevron-forward" size={18} color="#0c4a6e" />
               </View>
             </TouchableOpacity>
           )}
 
-          {/* TikTok / Shopee Underline Tabs */}
+          {/* Underline Tabs */}
           <View style={styles.underlineTabsCard}>
             {[
               { key: 'orders' as const, label: 'Đơn mua', icon: 'receipt-outline' as const },
@@ -464,7 +464,7 @@ export default function ProfileScreen() {
                   onPress={() => setActiveTab(tab.key)}
                   style={[styles.underlineTabItem, active && styles.underlineTabItemActive]}
                 >
-                  <Ionicons name={tab.icon} size={16} color={active ? '#ee4d2d' : '#64748b'} />
+                  <Ionicons name={tab.icon} size={16} color={active ? '#0284c7' : '#64748b'} />
                   <Text style={[styles.underlineTabText, active && styles.underlineTabTextActive]}>
                     {tab.label}
                   </Text>
@@ -495,7 +495,7 @@ export default function ProfileScreen() {
                         style={[styles.statusTile, active && styles.statusTileActive]}
                       >
                         <View style={styles.statusIconWrap}>
-                          <Ionicons name={tile.icon} size={22} color={active ? '#ee4d2d' : '#334155'} />
+                          <Ionicons name={tile.icon} size={22} color={active ? '#0284c7' : '#334155'} />
                           {tile.count > 0 && (
                             <View style={styles.tileBadge}>
                               <Text style={styles.tileBadgeText}>{tile.count > 99 ? '99+' : tile.count}</Text>
@@ -518,7 +518,7 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
               ) : loading && orders.length === 0 ? (
-                <ActivityIndicator color="#ee4d2d" style={{ marginVertical: 20 }} />
+                <ActivityIndicator color="#0284c7" style={{ marginVertical: 20 }} />
               ) : filteredOrders.length === 0 ? (
                 <View style={styles.emptyBox}>
                   <Ionicons name="bag-outline" size={40} color="#cbd5e1" />
@@ -653,7 +653,7 @@ export default function ProfileScreen() {
                       <Ionicons name="cart-outline" size={18} color="#ffffff" />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => toggleFavorite(item)} style={styles.miniDelBtn}>
-                      <Ionicons name="heart-dislike-outline" size={18} color="#fe2c55" />
+                      <Ionicons name="heart-dislike-outline" size={18} color="#ef4444" />
                     </TouchableOpacity>
                   </TouchableOpacity>
                 ))
@@ -761,7 +761,7 @@ export default function ProfileScreen() {
                 <TouchableOpacity
                   onPress={handleChangePassword}
                   disabled={changingPass}
-                  style={[styles.primaryBtn, { backgroundColor: '#0f172a' }]}
+                  style={[styles.primaryBtn, { backgroundColor: '#0c4a6e' }]}
                 >
                   <Text style={styles.primaryBtnText}>
                     {changingPass ? 'Đang đổi...' : 'Đổi mật khẩu'}
@@ -779,10 +779,10 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#f5f6f8' },
+  safeArea: { flex: 1, backgroundColor: '#f0f9ff' },
   scrollWrap: { paddingBottom: 28 },
   memberBanner: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#0c4a6e',
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 34,
@@ -790,7 +790,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 24,
   },
   guestHero: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#0c4a6e',
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 26,
@@ -816,11 +816,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   guestHeroTitle: { color: '#ffffff', fontSize: 18.5, fontWeight: '900', textAlign: 'center' },
-  guestHeroSub: { color: '#cbd5e1', fontSize: 12.8, textAlign: 'center', marginTop: 4, lineHeight: 19 },
+  guestHeroSub: { color: '#bae6fd', fontSize: 12.8, textAlign: 'center', marginTop: 4, lineHeight: 19 },
   guestBtnsRow: { flexDirection: 'row', gap: 10, marginTop: 16, width: '100%' },
   guestPrimaryBtn: {
     flex: 1,
-    backgroundColor: '#ee4d2d',
+    backgroundColor: '#0284c7',
     paddingVertical: 12,
     borderRadius: 10,
     alignItems: 'center',
@@ -845,7 +845,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#ee4d2d',
+    backgroundColor: '#0284c7',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -855,7 +855,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -864,12 +864,12 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#fe2c55',
+    backgroundColor: '#ef4444',
     position: 'absolute',
     top: 4,
     right: 4,
     borderWidth: 1,
-    borderColor: '#0f172a',
+    borderColor: '#0c4a6e',
   },
   profileIdentityRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatarRing: {
@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
     padding: 2.5,
     borderRadius: 34,
     borderWidth: 2,
-    borderColor: '#ee4d2d',
+    borderColor: '#38bdf8',
   },
   avatarImg: { width: 58, height: 58, borderRadius: 29 },
   avatarFallback: {
@@ -900,22 +900,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#0f172a',
+    borderColor: '#0c4a6e',
   },
   memberName: { fontSize: 18, fontWeight: '900', color: '#ffffff' },
-  memberEmail: { fontSize: 12.5, color: '#94a3b8', marginTop: 1 },
+  memberEmail: { fontSize: 12.5, color: '#bae6fd', marginTop: 1 },
   tierRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' },
   tierPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
   tierText: { color: '#fef08a', fontSize: 11, fontWeight: '800' },
-  phoneBadge: { color: '#cbd5e1', fontSize: 11.5, fontWeight: '600' },
+  phoneBadge: { color: '#e0f2fe', fontSize: 11.5, fontWeight: '600' },
   bodyPadding: { paddingHorizontal: 12, gap: 12 },
   walletStrip: {
     marginTop: -20,
@@ -924,7 +924,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 6,
-    shadowColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    shadowColor: '#0c4a6e',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -938,28 +940,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  walletNum: { fontSize: 15, fontWeight: '900', color: '#0f172a', marginTop: 2 },
+  walletNum: { fontSize: 15, fontWeight: '900', color: '#0c4a6e', marginTop: 2 },
   walletLbl: { fontSize: 11, color: '#64748b', fontWeight: '600' },
   sellerBannerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#1e293b',
+    backgroundColor: '#0c4a6e',
     borderRadius: 14,
     padding: 13,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#0284c7',
   },
   sellerIconBox: {
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#fe2c55',
+    backgroundColor: '#0284c7',
     alignItems: 'center',
     justifyContent: 'center',
   },
   sellerTitle: { color: '#ffffff', fontSize: 13, fontWeight: '900', letterSpacing: 0.3 },
-  sellerSub: { color: '#cbd5e1', fontSize: 11.5, marginTop: 2 },
+  sellerSub: { color: '#bae6fd', fontSize: 11.5, marginTop: 2 },
   sellerArrow: {
     width: 26,
     height: 26,
@@ -974,7 +976,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 4,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
   },
   underlineTabItem: {
     flex: 1,
@@ -986,19 +988,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2.5,
     borderBottomColor: 'transparent',
   },
-  underlineTabItemActive: { borderBottomColor: '#ee4d2d' },
+  underlineTabItemActive: { borderBottomColor: '#0284c7' },
   underlineTabText: { fontSize: 12, fontWeight: '700', color: '#64748b' },
-  underlineTabTextActive: { color: '#ee4d2d', fontWeight: '800' },
+  underlineTabTextActive: { color: '#0284c7', fontWeight: '800' },
   statusGridCard: {
     backgroundColor: '#ffffff',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
     gap: 10,
   },
   statusGridHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statusGridTitle: { fontSize: 14.5, fontWeight: '800', color: '#0f172a' },
+  statusGridTitle: { fontSize: 14.5, fontWeight: '800', color: '#0c4a6e' },
   statusGridSub: { fontSize: 12, color: '#64748b', fontWeight: '600' },
   statusGridRow: { flexDirection: 'row', gap: 8 },
   statusTile: {
@@ -1008,10 +1010,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#f8fafc',
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#e2e8f0',
     gap: 5,
   },
-  statusTileActive: { backgroundColor: '#fff5f2', borderColor: '#fecdd3' },
+  statusTileActive: { backgroundColor: '#e0f2fe', borderColor: '#7dd3fc' },
   statusIconWrap: { position: 'relative', padding: 2 },
   tileBadge: {
     position: 'absolute',
@@ -1020,7 +1022,7 @@ const styles = StyleSheet.create({
     minWidth: 17,
     height: 17,
     borderRadius: 9,
-    backgroundColor: '#ee4d2d',
+    backgroundColor: '#ef4444',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
@@ -1029,7 +1031,7 @@ const styles = StyleSheet.create({
   },
   tileBadgeText: { color: '#ffffff', fontSize: 9.5, fontWeight: '900' },
   statusTileLabel: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
-  statusTileLabelActive: { color: '#ee4d2d', fontWeight: '800' },
+  statusTileLabelActive: { color: '#0284c7', fontWeight: '800' },
   emptyBox: {
     backgroundColor: '#ffffff',
     borderRadius: 14,
@@ -1037,7 +1039,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
   },
   emptyText: { color: '#64748b', fontSize: 13.5, fontWeight: '600' },
   infoNotice: {
@@ -1053,7 +1055,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
     gap: 10,
   },
   orderCardHead: {
@@ -1064,9 +1066,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
   },
-  storeTag: { backgroundColor: '#d0011b', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  storeTag: { backgroundColor: '#0284c7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   storeTagText: { color: '#ffffff', fontSize: 9.5, fontWeight: '900' },
-  storeName: { fontSize: 13, fontWeight: '800', color: '#0f172a' },
+  storeName: { fontSize: 13, fontWeight: '800', color: '#0c4a6e' },
   statusPill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   statusPillText: { fontSize: 11, fontWeight: '800' },
   orderProdRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
@@ -1086,13 +1088,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   orderProdQty: { fontSize: 12, color: '#64748b', fontWeight: '700' },
-  orderProdPrice: { fontSize: 13, fontWeight: '800', color: '#0f172a' },
+  orderProdPrice: { fontSize: 13, fontWeight: '800', color: '#0c4a6e' },
   moreItemsText: { fontSize: 11.5, color: '#0284c7', fontWeight: '700', marginTop: 2 },
   orderAddressStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#f0f9ff',
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1107,7 +1109,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#f1f5f9',
   },
   totalHint: { fontSize: 11, color: '#64748b' },
-  orderTotal: { fontSize: 16, fontWeight: '900', color: '#ee4d2d' },
+  orderTotal: { fontSize: 16, fontWeight: '900', color: '#e11d48' },
   orderActions: { flexDirection: 'row', gap: 8 },
   cancelBtn: {
     paddingHorizontal: 12,
@@ -1122,7 +1124,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#ee4d2d',
+    backgroundColor: '#0284c7',
   },
   reorderBtnText: { color: '#ffffff', fontWeight: '800', fontSize: 12.5 },
   section: { gap: 10 },
@@ -1134,19 +1136,19 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
   },
   favImg: { width: 58, height: 58, borderRadius: 10, backgroundColor: '#f8fafc' },
-  favName: { fontSize: 13.5, fontWeight: '700', color: '#0f172a' },
-  favPrice: { fontSize: 14, fontWeight: '900', color: '#ee4d2d', marginTop: 3 },
-  miniBtn: { backgroundColor: '#ee4d2d', padding: 8, borderRadius: 8 },
-  miniDelBtn: { backgroundColor: '#fff1f2', padding: 8, borderRadius: 8 },
+  favName: { fontSize: 13.5, fontWeight: '700', color: '#0c4a6e' },
+  favPrice: { fontSize: 14, fontWeight: '900', color: '#e11d48', marginTop: 3 },
+  miniBtn: { backgroundColor: '#0284c7', padding: 8, borderRadius: 8 },
+  miniDelBtn: { backgroundColor: '#fef2f2', padding: 8, borderRadius: 8 },
   supportCard: {
     backgroundColor: '#ffffff',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
     gap: 8,
   },
   supportQ: { flex: 1, fontSize: 13.5, fontWeight: '700', color: '#0f172a' },
@@ -1158,10 +1160,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
     gap: 10,
   },
-  cardHeading: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
+  cardHeading: { fontSize: 15.5, fontWeight: '800', color: '#0c4a6e' },
   label: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
   input: {
     borderWidth: 1,
@@ -1175,7 +1177,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     width: '100%',
-    backgroundColor: '#ee4d2d',
+    backgroundColor: '#0284c7',
     borderRadius: 10,
     paddingVertical: 12.5,
     alignItems: 'center',
@@ -1191,18 +1193,18 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bae6fd',
   },
   settingsLeadIcon: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#fff5f2',
+    backgroundColor: '#e0f2fe',
     alignItems: 'center',
     justifyContent: 'center',
   },
   newPill: { backgroundColor: '#fef2f2', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
   newPillText: { color: '#dc2626', fontSize: 10.5, fontWeight: '800' },
-  versionTitle: { fontSize: 13.5, fontWeight: '800', color: '#0f172a' },
+  versionTitle: { fontSize: 13.5, fontWeight: '800', color: '#0c4a6e' },
   versionSub: { fontSize: 11.5, color: '#64748b', marginTop: 2 },
 });
