@@ -34,6 +34,7 @@ export async function GET(req: Request) {
     scope: 'openid email profile',
     state,
     prompt: 'select_account',
+    hl: 'vi',
   });
 
   const response = NextResponse.redirect(

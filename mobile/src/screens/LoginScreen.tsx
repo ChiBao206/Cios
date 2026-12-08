@@ -112,7 +112,15 @@ export default function LoginScreen({ navigation }: Props) {
     try {
       const redirectUrl = Linking.createURL('auth');
       const authUrl = getGoogleAuthStartUrl(redirectUrl);
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
+        toolbarColor: '#ffffff',
+        controlsColor: '#0284c7',
+        showTitle: false,
+        enableDefaultShareMenuItem: false,
+        dismissButtonStyle: 'close',
+        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+        preferEphemeralSession: false,
+      });
       if (result.type === 'success' && result.url) {
         const parsed = Linking.parse(result.url);
         const token = typeof parsed.queryParams?.token === 'string' ? parsed.queryParams.token : '';
