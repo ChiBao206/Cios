@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { UpdateProvider, useAppUpdate } from './src/components/UpdateChecker';
-import { preloadCatalogData } from './src/services/api';
+import { fetchGoogleSessionByToken, preloadCatalogData } from './src/services/api';
 import HomeScreen from './src/screens/HomeScreen';
 import ProjectsScreen from './src/screens/ProjectsScreen';
 import ContactScreen from './src/screens/ContactScreen';
@@ -109,14 +109,14 @@ function LaunchSplash({ onDone }: { onDone: () => void }) {
     Animated.spring(scale, {
       toValue: 1,
       friction: 7,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
 
     const timer = setTimeout(() => {
       Animated.timing(opacity, {
         toValue: 0,
         duration: 300,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }).start(() => onDone());
     }, 900);
 
@@ -127,7 +127,7 @@ function LaunchSplash({ onDone }: { onDone: () => void }) {
     Animated.timing(opacity, {
       toValue: 0,
       duration: 220,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start(() => onDone());
   };
 
@@ -159,6 +159,47 @@ function LaunchSplash({ onDone }: { onDone: () => void }) {
   );
 }
 
+function WebGoogleCallbackHandler() {
+  const { signIn, isHydrated } = useApp();
+  const handledRef = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isHydrated || handledRef.current) return;
+    if (typeof window === 'undefined' || !window.location?.search) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    const googleError = params.get('google_error');
+    if (!token && !googleError) return;
+
+    handledRef.current = true;
+    window.history.replaceState({}, '', window.location.pathname || '/');
+
+    if (googleError) {
+      Alert.alert(
+        'Đăng nhập Google',
+        googleError === 'cancelled'
+          ? 'Bạn đã hủy đăng nhập bằng Google.'
+          : 'Không thể hoàn tất đăng nhập Google. Vui lòng thử lại.'
+      );
+      return;
+    }
+
+    if (token) {
+      fetchGoogleSessionByToken(token)
+        .then(async (user) => {
+          await signIn(user);
+          Alert.alert('Đăng nhập thành công', `Chào mừng ${user.username}!`);
+        })
+        .catch(() => {
+          Alert.alert('Đăng nhập Google', 'Phiên đăng nhập Google đã hết hạn hoặc không hợp lệ.');
+        });
+    }
+  }, [isHydrated, signIn]);
+
+  return null;
+}
+
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
 
@@ -169,6 +210,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
+        <WebGoogleCallbackHandler />
         <UpdateProvider>
           <View style={{ flex: 1 }}>
             <NavigationContainer>

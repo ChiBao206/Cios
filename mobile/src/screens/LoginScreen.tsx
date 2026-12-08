@@ -93,6 +93,21 @@ export default function LoginScreen({ navigation }: Props) {
       setError('Thiết bị đang ngoại tuyến. Vui lòng bật mạng để đăng nhập Google.');
       return;
     }
+
+    // Embedded VS Code preview iframes block popups and Google denies iframe embedding (X-Frame-Options).
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const isEmbedded = window.self !== window.top;
+      if (isEmbedded) {
+        setError(
+          'Khung xem thử trong VS Code chặn cửa sổ Google. Bạn hãy đăng nhập bằng Tài khoản/Mật khẩu bên trên, hoặc mở http://localhost:8081 trên Chrome / MEmu Play để dùng nút Google.'
+        );
+        return;
+      }
+      setGoogleLoading(true);
+      window.location.assign(getGoogleAuthStartUrl(window.location.origin));
+      return;
+    }
+
     setGoogleLoading(true);
     try {
       const redirectUrl = Linking.createURL('auth');
