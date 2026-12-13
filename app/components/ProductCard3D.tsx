@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 
 interface ProductCard3DProps {
@@ -15,6 +15,32 @@ interface ProductCard3DProps {
   onActionClick: (product: any) => void;
 }
 
+const KNOWN_BRANDS = [
+  "Hikvision",
+  "Imou",
+  "Ezviz",
+  "Dahua",
+  "KBVision",
+  "Kbone",
+  "TP-Link",
+  "Vantech",
+  "Logitech",
+  "Cisco",
+  "Tenda",
+  "Totolink",
+  "Eufy",
+  "Yoosee",
+  "Xiaomi",
+  "Ruijie",
+  "DrayTek",
+];
+
+function extractBrandLabel(name: string): string {
+  const lower = (name || "").toLowerCase();
+  const found = KNOWN_BRANDS.find((b) => lower.includes(b.toLowerCase()));
+  return found ? found.toUpperCase() : "CIOs MALL";
+}
+
 export default function ProductCard3D({
   product,
   variant,
@@ -26,155 +52,155 @@ export default function ProductCard3D({
   onProductClick,
   onActionClick,
 }: ProductCard3DProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({
-    active: false,
-    rx: 0,
-    ry: 0,
-    gx: 50,
-    gy: 50,
-  });
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    if (typeof window !== "undefined" && window.innerWidth <= 900) return;
-
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-
-    const ry = (x - 0.5) * 18; // -9deg .. +9deg
-    const rx = (0.5 - y) * 16; // -8deg .. +8deg
-
-    setTilt({
-      active: true,
-      rx,
-      ry,
-      gx: Math.round(x * 100),
-      gy: Math.round(y * 100),
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setTilt({ active: false, rx: 0, ry: 0, gx: 50, gy: 50 });
-  };
+  const [justAdded, setJustAdded] = useState(false);
 
   const productId = product.id || product._id;
   const priceNum = Number(product.price || 0);
+  const finalPrice =
+    isSaleDay && saleDiscount > 0
+      ? Math.round(priceNum * (1 - saleDiscount / 100))
+      : priceNum;
   const quantityNum = Number(product.quantity || 0);
   const soldNum = Number(product.sold || 0);
+  const brandLabel = extractBrandLabel(product.name || "");
+
+  const handleAction = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (quantityNum <= 0) return;
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 900);
+    onActionClick(product);
+  };
 
   return (
-    <div
-      ref={cardRef}
-      className={`product-card-modern product-card-3d-tilt ${tilt.active ? "is-tilting" : ""}`}
-      style={{
-        animationDelay: `${Math.min(index, 7) * 65}ms`,
-        transform: tilt.active
-          ? `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-10px) scale(1.028)`
-          : undefined,
-      }}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
+    <article
+      className={`pro-product-card ${variant === "hot" ? "is-hot" : ""}`}
+      style={{ animationDelay: `${Math.min(index, 7) * 45}ms` }}
     >
-      {/* Lớp phản chiếu ánh sáng 3D di chuyển theo con trỏ chuột */}
-      <div
-        className="card-3d-glare"
-        style={{
-          opacity: tilt.active ? 1 : 0,
-          background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(186, 230, 253, 0.55) 0%, rgba(56, 189, 248, 0.14) 38%, transparent 68%)`,
-        }}
-        aria-hidden="true"
-      />
-
-      {/* Viền phát sáng đỉnh thẻ */}
-      <div className="card-3d-top-glow" aria-hidden="true" />
-
-      {/* Badge góc trái */}
-      {variant === "hot" ? (
-        <div className="card-badge-tag card-badge-3d-hot">
-          <i className="fas fa-fire-alt"></i> TOP BÁN CHẠY
-        </div>
-      ) : (
-        isSaleDay &&
-        saleDiscount > 0 && (
-          <div className="card-badge-discount card-badge-3d-sale">-{saleDiscount}%</div>
-        )
-      )}
-
-      {/* Nút yêu thích */}
-      <button
-        type="button"
-        className={`card-fav-btn card-fav-3d ${isFavorite ? "active" : ""}`}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onToggleFavorite(product);
-        }}
-        title={isFavorite ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
-        aria-label={isFavorite ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
-      >
-        <i className="fas fa-heart"></i>
-      </button>
-
-      {/* Khu vực hình ảnh nổi 3D */}
-      <div className="card-img-wrapper card-img-3d-stage">
-        <div className="card-img-3d-halo" aria-hidden="true" />
-        <Link href={`/product/${productId}`} onClick={onProductClick}>
-          <img src={product.image} alt={product.name} loading="lazy" />
-        </Link>
-      </div>
-
-      {/* Thông tin sản phẩm */}
-      <div className="card-info-content card-info-3d">
-        <Link href={`/product/${productId}`} onClick={onProductClick}>
-          <h3 className="card-product-title">{product.name}</h3>
-        </Link>
-
-        <div className="card-price-container">
-          {isSaleDay && saleDiscount > 0 ? (
-            <>
-              <span className="current-price">
-                {(priceNum * (1 - saleDiscount / 100)).toLocaleString("vi-VN")} đ
-              </span>
-              <span className="old-price">{priceNum.toLocaleString("vi-VN")} đ</span>
-            </>
+      {/* Khu vực hình ảnh nền trắng tinh khiết - hòa liền mạch với mọi ảnh sản phẩm */}
+      <div className="pro-card-media">
+        <div className="pro-card-top-meta">
+          {variant === "hot" ? (
+            <span className="pro-badge-bestseller">
+              <i className="fas fa-award"></i> Bán chạy
+            </span>
+          ) : isSaleDay && saleDiscount > 0 ? (
+            <span className="pro-badge-discount">-{saleDiscount}%</span>
           ) : (
-            <span className="current-price">{priceNum.toLocaleString("vi-VN")} đ</span>
+            <span className="pro-badge-brand">{brandLabel}</span>
           )}
-        </div>
 
-        <div className="card-meta-3d-row">
-          <div className="card-stock-label">
-            <i className={`fas ${variant === "hot" ? "fa-check-circle" : "fa-tag"}`}></i>
-            <span>
-              {variant === "hot"
-                ? `Sẵn hàng: ${quantityNum} sản phẩm`
-                : `Còn: ${quantityNum} cái`}
-            </span>
-          </div>
-          {soldNum > 0 && (
-            <span className="card-sold-pill">
-              <i className="fas fa-star"></i> Đã bán {soldNum}
-            </span>
-          )}
-        </div>
-
-        {quantityNum > 0 ? (
           <button
             type="button"
-            className="btn-card-action btn-card-3d-pro"
-            onClick={() => onActionClick(product)}
+            className={`pro-fav-btn ${isFavorite ? "active" : ""}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFavorite(product);
+            }}
+            title={isFavorite ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
+            aria-label={isFavorite ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
           >
-            <i className={`fas ${variant === "hot" ? "fa-bolt" : "fa-cart-plus"}`}></i>
-            <span>{variant === "hot" ? "Mua Ngay" : "Thêm Vào Giỏ"}</span>
+            <i className={isFavorite ? "fas fa-heart" : "far fa-heart"}></i>
           </button>
-        ) : (
-          <button type="button" className="btn-card-action" disabled>
-            Tạm hết hàng
-          </button>
-        )}
+        </div>
+
+        <Link
+          href={`/product/${productId}`}
+          onClick={onProductClick}
+          className="pro-card-img-link"
+        >
+          <img src={product.image} alt={product.name} loading="lazy" />
+        </Link>
+
+        {/* Thanh Quick-Action trượt lên cực mượt khi di chuột */}
+        <div className="pro-quick-dock">
+          <Link
+            href={`/product/${productId}`}
+            onClick={onProductClick}
+            className="pro-quick-view"
+          >
+            <i className="far fa-eye"></i>
+            <span>Chi tiết</span>
+          </Link>
+          {quantityNum > 0 && (
+            <button
+              type="button"
+              className="pro-quick-add"
+              onClick={handleAction}
+            >
+              <i className={justAdded ? "fas fa-check" : "fas fa-plus"}></i>
+              <span>{justAdded ? "Đã thêm" : "Thêm nhanh"}</span>
+            </button>
+          )}
+        </div>
       </div>
-    </div>
+
+      {/* Đường kẻ phân tách siêu mảnh */}
+      <div className="pro-card-divider" />
+
+      {/* Nội dung thông tin chuẩn Typography Hierarchy */}
+      <div className="pro-card-body">
+        <div className="pro-card-kicker">
+          <span>{brandLabel}</span>
+          <span className="pro-kicker-dot"></span>
+          <span className={quantityNum > 0 ? "is-in-stock" : "is-out-stock"}>
+            {quantityNum > 0 ? `Sẵn ${quantityNum}` : "Hết hàng"}
+          </span>
+        </div>
+
+        <Link href={`/product/${productId}`} onClick={onProductClick}>
+          <h3 className="pro-card-title">{product.name}</h3>
+        </Link>
+
+        <div className="pro-card-rating-row">
+          <span className="pro-rating-star">
+            <i className="fas fa-star"></i> 4.9
+          </span>
+          <span className="pro-rating-sep">•</span>
+          <span className="pro-sold-text">
+            {soldNum > 0 ? `Đã bán ${soldNum}` : "Chính hãng 24T"}
+          </span>
+        </div>
+
+        {/* Cụm giá + nút hành động gọn gàng chuyên nghiệp */}
+        <div className="pro-card-footer">
+          <div className="pro-price-stack">
+            <span className="pro-price-now">
+              {finalPrice.toLocaleString("vi-VN")}
+              <small>₫</small>
+            </span>
+            {isSaleDay && saleDiscount > 0 && (
+              <span className="pro-price-old">
+                {priceNum.toLocaleString("vi-VN")}₫
+              </span>
+            )}
+          </div>
+
+          {quantityNum > 0 ? (
+            <button
+              type="button"
+              className={`pro-action-btn ${variant === "hot" ? "is-primary" : "is-subtle"} ${justAdded ? "is-done" : ""}`}
+              onClick={handleAction}
+              title={variant === "hot" ? "Mua ngay" : "Thêm vào giỏ hàng"}
+            >
+              <i
+                className={
+                  justAdded
+                    ? "fas fa-check"
+                    : variant === "hot"
+                    ? "fas fa-bolt"
+                    : "fas fa-cart-plus"
+                }
+              ></i>
+              <span>{justAdded ? "Xong" : variant === "hot" ? "Mua" : "Giỏ"}</span>
+            </button>
+          ) : (
+            <span className="pro-soldout-chip">Hết hàng</span>
+          )}
+        </div>
+      </div>
+    </article>
   );
 }

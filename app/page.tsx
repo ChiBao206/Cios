@@ -84,6 +84,7 @@ export default function Home() {
   const [minPrice, setMinPrice] = useState(0); 
   const [maxPrice, setMaxPrice] = useState(5000000); 
   const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState<"featured" | "bestseller" | "price-asc" | "price-desc">("featured");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // DỮ LIỆU THẬT CHO THANH BÊN (SIDEBAR)
@@ -485,12 +486,19 @@ export default function Home() {
     } catch (e) {}
   }, [products]);
 
-  const filteredProducts = baseProducts.filter(product => {
-    const matchCat = selectedCategory === "all" || String(product.category_id) === String(selectedCategory);
-    const matchPrice = Number(product.price) >= minPrice && Number(product.price) <= maxPrice;
-    const matchSearch = (product.name || "").toLowerCase().includes(searchTerm.toLowerCase());
-    return matchCat && matchPrice && matchSearch;
-  });
+  const filteredProducts = baseProducts
+    .filter(product => {
+      const matchCat = selectedCategory === "all" || String(product.category_id) === String(selectedCategory);
+      const matchPrice = Number(product.price) >= minPrice && Number(product.price) <= maxPrice;
+      const matchSearch = (product.name || "").toLowerCase().includes(searchTerm.toLowerCase());
+      return matchCat && matchPrice && matchSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === "price-asc") return Number(a.price || 0) - Number(b.price || 0);
+      if (sortBy === "price-desc") return Number(b.price || 0) - Number(a.price || 0);
+      if (sortBy === "bestseller") return Number(b.sold || 0) - Number(a.sold || 0);
+      return 0;
+    });
 
   const indexOfLastProduct = currentPage * productsPerPage;
   const indexOfFirstProduct = indexOfLastProduct - productsPerPage;
@@ -996,21 +1004,19 @@ export default function Home() {
           )}
 
           {/* SẢN PHẨM BÁN CHẠY NHẤT (HOT) */}
-          <div className="content-section-hot" style={{ marginBottom: '44px' }}>
-            <div className="section-header-modern section-header-3d">
-              <div className="section-title-modern">
-                <span className="title-accent title-accent-3d"></span>
-                Top Bán Chạy Nhất
-                <span className="section-hot-pill-3d">
-                  <i className="fas fa-bolt"></i> HOT 3D
-                </span>
+          <div className="content-section-hot" style={{ marginBottom: '48px' }}>
+            <div className="pro-section-head">
+              <div>
+                <div className="pro-section-kicker">LỰA CHỌN HÀNG ĐẦU</div>
+                <h2 className="pro-section-title">Top Bán Chạy Nhất</h2>
               </div>
-              <span className="section-trend-pill">
-                <i className="fas fa-fire"></i> Đang được ưa chuộng
+              <span className="pro-section-sub-pill">
+                <span className="pro-live-dot"></span>
+                Cập nhật theo đơn thực tế
               </span>
             </div>
 
-            <div className="products-grid-modern products-grid-3d">
+            <div className="products-grid-modern pro-products-grid">
               {hotProducts.map((product, idx) => (
                 <ProductCard3D
                   key={product.id || product._id}
@@ -1038,12 +1044,15 @@ export default function Home() {
 
           {/* TẤT CẢ SẢN PHẨM */}
           <div className="content-section-products">
-            <div className="section-header-modern section-header-3d">
-              <div className="section-title-modern">
-                <span className="title-accent title-accent-3d"></span>
-                Tất Cả Sản Phẩm
+            <div className="pro-section-head pro-section-head-catalog">
+              <div>
+                <div className="pro-section-kicker">
+                  DANH MỤC CHÍNH HÃNG • {filteredProducts.length} THIẾT BỊ
+                </div>
+                <h2 className="pro-section-title">Tất Cả Sản Phẩm</h2>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+
+              <div className="pro-sort-bar">
                 {searchTerm.trim() !== "" && (
                   <button
                     type="button"
@@ -1051,26 +1060,54 @@ export default function Home() {
                     onClick={() => setSearchTerm("")}
                     title="Xóa từ khóa lọc"
                   >
-                    <span>Đang lọc: &ldquo;{searchTerm}&rdquo;</span>
-                    <i className="fas fa-times-circle"></i>
+                    <span>&ldquo;{searchTerm}&rdquo;</span>
+                    <i className="fas fa-times"></i>
                   </button>
                 )}
-                <span className="section-count-pill">
-                  <i className="fas fa-cubes"></i> Hiển thị {filteredProducts.length} sản phẩm
-                </span>
+
+                <div className="pro-sort-segment" role="group" aria-label="Sắp xếp sản phẩm">
+                  <button
+                    type="button"
+                    className={sortBy === "featured" ? "active" : ""}
+                    onClick={() => { setSortBy("featured"); setCurrentPage(1); }}
+                  >
+                    Phổ biến
+                  </button>
+                  <button
+                    type="button"
+                    className={sortBy === "bestseller" ? "active" : ""}
+                    onClick={() => { setSortBy("bestseller"); setCurrentPage(1); }}
+                  >
+                    Bán chạy
+                  </button>
+                  <button
+                    type="button"
+                    className={sortBy === "price-asc" ? "active" : ""}
+                    onClick={() => { setSortBy("price-asc"); setCurrentPage(1); }}
+                  >
+                    Giá thấp
+                  </button>
+                  <button
+                    type="button"
+                    className={sortBy === "price-desc" ? "active" : ""}
+                    onClick={() => { setSortBy("price-desc"); setCurrentPage(1); }}
+                  >
+                    Giá cao
+                  </button>
+                </div>
               </div>
             </div>
 
             {currentProducts.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', background: '#ffffff', borderRadius: '20px', border: '1px solid #bae6fd', boxShadow: '0 14px 32px rgba(2, 132, 199, 0.1)' }}>
-                <i className="fas fa-search" style={{ fontSize: '48px', color: '#bae6fd', marginBottom: '16px' }}></i>
-                <h3 style={{ color: '#0c4a6e', marginBottom: '8px' }}>Không tìm thấy sản phẩm phù hợp</h3>
+              <div style={{ textAlign: 'center', padding: '60px 20px', background: '#ffffff', borderRadius: '20px', border: '1px solid rgba(12, 74, 110, 0.08)', boxShadow: '0 8px 28px rgba(8, 47, 73, 0.05)' }}>
+                <i className="fas fa-search" style={{ fontSize: '42px', color: '#94a3b8', marginBottom: '14px' }}></i>
+                <h3 style={{ color: '#0f172a', marginBottom: '6px', fontWeight: 700 }}>Không tìm thấy sản phẩm phù hợp</h3>
                 <p style={{ color: '#64748b', fontSize: '14px' }}>Hãy thử điều chỉnh từ khóa tìm kiếm hoặc mức giá</p>
               </div>
             ) : (
               <div
-                key={`grid-${selectedCategory}-${currentPage}`}
-                className="products-grid-modern products-grid-3d"
+                key={`grid-${selectedCategory}-${sortBy}-${currentPage}`}
+                className="products-grid-modern pro-products-grid"
               >
                 {currentProducts.map((product, idx) => (
                   <ProductCard3D
