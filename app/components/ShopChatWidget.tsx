@@ -87,6 +87,12 @@ export default function ShopChatWidget() {
     setSessionKey(u?.id ? `user:${u.id}` : getOrCreateGuestKey());
   }, []);
 
+  useEffect(() => {
+    const handleOpenChat = () => setOpen(true);
+    window.addEventListener('cios-open-chat', handleOpenChat);
+    return () => window.removeEventListener('cios-open-chat', handleOpenChat);
+  }, []);
+
   const fetchChat = useCallback(
     async (markRead: boolean) => {
       if (!sessionKey) return;

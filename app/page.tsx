@@ -445,6 +445,13 @@ export default function Home() {
   const hotProducts = [...products]
     .sort((a, b) => (Number(b.sold) || 0) - (Number(a.sold) || 0))
     .slice(0, 4);
+  // Sản phẩm camera tiêu biểu trên sân khấu Hero 3D (ưu tiên Camera Wifi Imou Ranger 2 360°)
+  const heroCameraProduct =
+    products.find((p) => /imou\s*ranger\s*2/i.test(String(p.name || ""))) ||
+    products.find((p) => /camera\s*wifi/i.test(String(p.name || ""))) ||
+    hotProducts[0] ||
+    products[0] ||
+    null;
   const baseProducts = products;
 
   const isFirstFilterRun = useRef(true);
@@ -604,10 +611,10 @@ export default function Home() {
 
       {/* 2. MODERN 3D INTERACTIVE HERO BANNER & BRAND MARQUEE */}
       <HomeHero3D
-        onConsultClick={() => router.push('/contact')}
         onExploreClick={scrollToProducts}
-        featuredProduct={hotProducts[0] || products[0] || null}
+        featuredProduct={heroCameraProduct}
         totalProductsCount={products.length}
+        saleDiscount={isSaleDay ? saleDiscount : 0}
       />
 
       {/* 3. THANH CAM KẾT (TRUST FEATURES BAR) */}

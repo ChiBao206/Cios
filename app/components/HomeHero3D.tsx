@@ -4,25 +4,21 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import AndroidApkLink from "./AndroidApkLink";
 
-interface HomeHero3DProps {
-  onConsultClick: () => void;
-  onExploreClick: () => void;
-  featuredProduct?: {
-    _id?: string;
-    id?: string | number;
-    name?: string;
-    price?: number;
-    image?: string;
-  } | null;
-  totalProductsCount?: number;
+interface FeaturedProduct {
+  _id?: string;
+  id?: string | number;
+  name?: string;
+  price?: number | string;
+  image?: string;
 }
 
-const HERO_STATS = [
-  { target: 10000, suffix: "+", label: "Khách hàng tin dùng", icon: "fa-users" },
-  { target: 520, suffix: "+", label: "Dự án đã thi công", icon: "fa-building" },
-  { target: 24, suffix: " Tháng", label: "Bảo hành 1 đổi 1", icon: "fa-shield-alt" },
-  { target: 2, suffix: " Giờ", label: "Lắp đặt siêu tốc", icon: "fa-bolt" },
-];
+interface HomeHero3DProps {
+  onExploreClick: () => void;
+  onOpenAiChat?: () => void;
+  featuredProduct?: FeaturedProduct | null;
+  totalProductsCount?: number;
+  saleDiscount?: number;
+}
 
 const BRAND_MARQUEE = [
   { name: "HIKVISION", tag: "Đại lý ủy quyền" },
@@ -36,257 +32,189 @@ const BRAND_MARQUEE = [
 ];
 
 export default function HomeHero3D({
-  onConsultClick,
   onExploreClick,
+  onOpenAiChat,
   featuredProduct,
   totalProductsCount = 40,
+  saleDiscount = 0,
 }: HomeHero3DProps) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
-  const [counts, setCounts] = useState<number[]>(HERO_STATS.map((s) => s.target));
-  const [activeSlide, setActiveSlide] = useState(0);
+  const rightRef = useRef<HTMLDivElement>(null);
+  const [mouseTilt, setMouseTilt] = useState<{ rx: number; ry: number } | null>(null);
+  const [productCountAnim, setProductCountAnim] = useState(Math.max(40, totalProductsCount));
 
-  const highlightFeatures = [
-    {
-      icon: "fa-eye",
-      title: "Độ Phân Giải 4K Ultra HD",
-      desc: "Cảm biến Starlight ghi hình có màu sắc nét cả ban đêm",
-      badge: "FULL COLOR",
-    },
-    {
-      icon: "fa-brain",
-      title: "Nhận Diện AI 4.0 Thông Minh",
-      desc: "Phân biệt người & xe chính xác 99.6%, cảnh báo tức thì",
-      badge: "SMART AI",
-    },
-    {
-      icon: "fa-cloud-upload-alt",
-      title: "Lưu Trữ Đám Mây & Thẻ Nhớ",
-      desc: "Mã hóa AES-256 chuẩn ngân hàng, xem lại mọi lúc mọi nơi",
-      badge: "BẢO MẬT",
-    },
-  ];
-
-  // Hiệu ứng đếm số mượt khi vào trang
+  // Hiệu ứng đếm số mượt cho số thiết bị chính hãng
   useEffect(() => {
+    const target = Math.max(40, totalProductsCount);
     let rafId = 0;
-    const duration = 1200;
+    const duration = 900;
     const start = performance.now();
 
-    const animate = (now: number) => {
+    const step = (now: number) => {
       const progress = Math.min((now - start) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setCounts(HERO_STATS.map((s) => Math.max(1, Math.round(s.target * eased))));
+      setProductCountAnim(Math.max(1, Math.round(target * eased)));
       if (progress < 1) {
-        rafId = requestAnimationFrame(animate);
+        rafId = requestAnimationFrame(step);
       }
     };
 
-    rafId = requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [totalProductsCount]);
 
-  // Tự động xoay nổi bật thẻ tính năng
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % highlightFeatures.length);
-    }, 3400);
-    return () => clearInterval(timer);
-  }, [highlightFeatures.length]);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!stageRef.current) return;
-    const rect = stageRef.current.getBoundingClientRect();
+  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!rightRef.current) return;
+    const rect = rightRef.current.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    const ry = (x - 0.5) * 16; // -8deg -> +8deg
-    const rx = (0.5 - y) * 14; // -7deg -> +7deg
-    setTilt({
-      rx,
-      ry,
-      gx: Math.round(x * 100),
-      gy: Math.round(y * 100),
+    setMouseTilt({
+      ry: (x - 0.5) * 28,
+      rx: (0.5 - y) * 20,
     });
   };
 
-  const handleMouseLeave = () => {
-    setTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
+  const handleStageMouseLeave = () => {
+    setMouseTilt(null);
   };
 
-  const featuredId = featuredProduct?._id || featuredProduct?.id;
-  const featuredImg = featuredProduct?.image || "/uploads/92.jpg";
-  const featuredName = featuredProduct?.name || "Camera Wifi AI 4K CIOs Flagship";
-  const featuredPrice = Number(featuredProduct?.price || 550000);
+  const handleAiClick = () => {
+    if (onOpenAiChat) {
+      onOpenAiChat();
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("cios-open-chat"));
+    }
+  };
+
+  const featuredId = featuredProduct?._id || featuredProduct?.id || "92";
+  const featuredImg = featuredProduct?.image || "/uploads/32.jpg";
+  const rawName = featuredProduct?.name || "Imou Ranger 2 AI 360°";
+  const displayName = /imou ranger 2/i.test(rawName) ? "Imou Ranger 2 AI 360°" : rawName;
+  const basePrice = Number(featuredProduct?.price || 550000);
+  const displayPrice =
+    saleDiscount > 0 ? Math.round(basePrice * (1 - saleDiscount / 100)) : basePrice;
+  const flashBadgeText = saleDiscount > 0 ? `Flash Sale -${saleDiscount}%` : "Flash Sale -20%";
 
   return (
     <>
-      <section className="modern-hero hero-3d-section">
-        {/* Hiệu ứng nền 3D Ocean Tech */}
-        <div className="hero-3d-bg-effects" aria-hidden="true">
-          <div className="hero-3d-grid-plane"></div>
-          <div className="hero-orb hero-orb-1"></div>
-          <div className="hero-orb hero-orb-2"></div>
-          <div className="hero-orb hero-orb-3"></div>
-          <div className="hero-scan-beam"></div>
+      <section className="hero-3d-demo-section">
+        {/* Nền sàn lưới 3D + Quả cầu ánh sáng xanh biển */}
+        <div className="hero-3d-demo-bg" aria-hidden="true">
+          <div className="hero-demo-grid-floor"></div>
+          <div className="hero-demo-orb o1"></div>
+          <div className="hero-demo-orb o2"></div>
         </div>
 
-        <div className="hero-grid hero-3d-grid">
-          {/* CỘT TRÁI: THÔNG ĐIỆP CHÍNH + CTA + KPI */}
-          <div className="hero-3d-left">
-            <div className="hero-badge-pill hero-badge-3d">
-              <span className="hero-live-dot"></span>
-              <i className="fas fa-shield-virus"></i>
-              <span>CÔNG NGHỆ CAMERA AI 4.0 • THẾ HỆ MỚI 2026</span>
+        <div className="hero-3d-demo-container">
+          {/* CỘT TRÁI: NỘI DUNG CHUẨN VIDEO DEMO */}
+          <div className="hero-demo-left">
+            <div className="hero-demo-badge">
+              <span className="hero-demo-pulse-dot"></span>
+              <span>CÔNG NGHỆ CAMERA AI 4.0 • GIAO DIỆN 3D OCEAN BLUE</span>
             </div>
 
-            <h1 className="hero-title hero-title-3d">
-              Giải Pháp <span className="hero-title-glow">An Ninh 360°</span> & Giám Sát Thông Minh Toàn Diện
+            <h1 className="hero-demo-title">
+              Giải Pháp An Ninh
+              <span>Toàn Diện &amp; Sắc Nét 4K</span>
             </h1>
 
-            <p className="hero-desc hero-desc-3d">
-              CIOs Camera mang đến hệ sinh thái camera an ninh chuẩn <strong>4K Ultra HD</strong>, nhận diện khuôn mặt & chuyển động bằng AI tức thì, đàm thoại 2 chiều sắc nét và lắp đặt thẩm mỹ trọn gói tại nhà.
+            <p className="hero-demo-desc">
+              Trải nghiệm mua sắm thiết bị an ninh thế hệ mới với hiệu ứng 3D mượt mà, Trợ lý AI Gemini tư vấn 24/7 và bảo hành chính hãng 24 tháng 1 đổi 1.
             </p>
 
-            <div className="hero-actions hero-actions-3d">
+            <div className="hero-demo-cta-row">
               <button
                 type="button"
-                className="btn-hero-primary btn-3d-shine"
-                onClick={onConsultClick}
+                className="btn-demo-3d-primary"
+                onClick={onExploreClick}
               >
-                <i className="fas fa-headset"></i>
-                <span>Nhận Tư Vấn Miễn Phí</span>
+                <i className="fas fa-bolt"></i>
+                <span>Khám phá sản phẩm 3D</span>
               </button>
 
               <button
                 type="button"
-                className="btn-hero-secondary btn-3d-glass"
-                onClick={onExploreClick}
+                className="btn-demo-3d-ghost"
+                onClick={handleAiClick}
               >
-                <i className="fas fa-shopping-bag"></i>
-                <span>Khám Phá {totalProductsCount}+ Sản Phẩm</span>
+                <i className="fas fa-robot"></i>
+                <span>Hỏi Trợ lý AI ngay</span>
               </button>
 
               <AndroidApkLink variant="hero" />
             </div>
 
-            {/* Dãy chỉ số ấn tượng */}
-            <div className="hero-kpi-strip">
-              {HERO_STATS.map((stat, idx) => (
-                <div className="hero-kpi-card" key={stat.label}>
-                  <div className="hero-kpi-top">
-                    <i className={`fas ${stat.icon}`}></i>
-                    <strong>
-                      {counts[idx].toLocaleString("vi-VN")}
-                      {stat.suffix}
-                    </strong>
-                  </div>
-                  <span>{stat.label}</span>
-                </div>
-              ))}
+            <div className="hero-demo-metrics">
+              <div className="hero-demo-metric">
+                <strong>{productCountAnim}+</strong>
+                <span>Thiết bị chính hãng</span>
+              </div>
+              <div className="hero-demo-metric">
+                <strong>24 Tháng</strong>
+                <span>Bảo hành 1 đổi 1</span>
+              </div>
+              <div className="hero-demo-metric">
+                <strong>2 Giờ</strong>
+                <span>Lắp đặt hỏa tốc</span>
+              </div>
             </div>
           </div>
 
-          {/* CỘT PHẢI: SÂN KHẤU 3D TƯƠNG TÁC HOLOGRAPHIC */}
+          {/* CỘT PHẢI: SÂN KHẤU CAMERA 3D + VÒNG HOLOGRAPHIC + 3 CHIP VỆ TINH */}
           <div
-            ref={stageRef}
-            className="hero-3d-stage-wrap"
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
+            ref={rightRef}
+            className="hero-demo-right"
+            onMouseMove={handleStageMouseMove}
+            onMouseLeave={handleStageMouseLeave}
           >
             <div
-              className="hero-3d-card"
-              style={{
-                transform: `perspective(1100px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-              }}
+              className={`camera-3d-stage-demo ${mouseTilt ? "is-interactive" : ""}`}
+              style={
+                mouseTilt
+                  ? {
+                      transform: `rotateY(${mouseTilt.ry}deg) rotateX(${mouseTilt.rx}deg) translateY(-4px)`,
+                    }
+                  : undefined
+              }
             >
-              {/* Ánh sáng phản chiếu theo chuột */}
-              <div
-                className="hero-3d-glare"
-                style={{
-                  background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(186, 230, 253, 0.34), transparent 62%)`,
-                }}
-              />
+              {/* 2 Vòng tròn holographic xoay 3D */}
+              <div className="holo-ring-demo" aria-hidden="true"></div>
+              <div className="holo-ring-demo r2" aria-hidden="true"></div>
 
-              {/* Header trạng thái live trong card 3D */}
-              <div className="hero-stage-topbar">
-                <div className="hero-stage-brand">
-                  <img src="/logo-cios.png" alt="CIOs Camera" className="hero-stage-logo" />
-                  <div>
-                    <strong>CIOs AI Vision</strong>
-                    <span>Hệ thống giám sát 24/7</span>
-                  </div>
-                </div>
-                <span className="hero-stage-live-pill">
-                  <span className="live-dot-green"></span> AI ACTIVE
-                </span>
-              </div>
-
-              {/* Khu vực camera 3D lơ lửng + vòng radar */}
-              <div className="hero-camera-showcase">
-                <div className="hero-radar-ring ring-outer"></div>
-                <div className="hero-radar-ring ring-inner"></div>
-                <div className="hero-camera-pedestal"></div>
-
-                <Link
-                  href={featuredId ? `/product/${featuredId}` : "#products-section"}
-                  className="hero-floating-product"
-                  title={`Xem chi tiết ${featuredName}`}
-                >
-                  <img src={featuredImg} alt={featuredName} />
-                </Link>
-
-                {/* Floating Badges 3D */}
-                <div className="hero-float-chip chip-top-left">
-                  <i className="fas fa-video"></i>
-                  <span>4K HDR</span>
-                </div>
-                <div className="hero-float-chip chip-top-right">
-                  <i className="fas fa-wifi"></i>
-                  <span>Wifi 6 • 360°</span>
-                </div>
-                <div className="hero-float-chip chip-bottom-left">
-                  <i className="fas fa-tint-slash"></i>
-                  <span>Chuẩn IP67</span>
-                </div>
-              </div>
-
-              {/* Thẻ sản phẩm tiêu biểu mini */}
+              {/* Thẻ Camera 3D kính trắng sứ lơ lửng */}
               <Link
-                href={featuredId ? `/product/${featuredId}` : "#products-section"}
-                className="hero-featured-mini"
+                href={`/product/${featuredId}`}
+                className="camera-card-3d-demo"
+                title={`Xem chi tiết ${displayName}`}
               >
-                <div className="hero-featured-mini-text">
-                  <span className="hero-featured-tag">
-                    <i className="fas fa-crown"></i> Đề xuất bán chạy nhất
-                  </span>
-                  <strong>{featuredName}</strong>
-                </div>
-                <div className="hero-featured-mini-price">
-                  <strong>{featuredPrice.toLocaleString("vi-VN")} đ</strong>
-                  <span>Xem ngay <i className="fas fa-arrow-right"></i></span>
+                <img src={featuredImg} alt={displayName} />
+                <div className="camera-card-label-demo">
+                  <strong>{displayName}</strong>
+                  <span>{displayPrice.toLocaleString("vi-VN")} đ</span>
                 </div>
               </Link>
 
-              {/* 3 Thẻ tính năng công nghệ nổi bật */}
-              <div className="hero-3d-features-list">
-                {highlightFeatures.map((feat, idx) => (
-                  <div
-                    key={feat.title}
-                    className={`hero-feature-pill hero-feature-3d ${activeSlide === idx ? "is-active" : ""}`}
-                    onMouseEnter={() => setActiveSlide(idx)}
-                  >
-                    <div className="hero-feature-icon">
-                      <i className={`fas ${feat.icon}`}></i>
-                    </div>
-                    <div className="hero-feature-body">
-                      <div className="hero-feature-head">
-                        <strong>{feat.title}</strong>
-                        <span className="hero-feature-mini-badge">{feat.badge}</span>
-                      </div>
-                      <span>{feat.desc}</span>
-                    </div>
-                  </div>
-                ))}
+              {/* 3 Thẻ vệ tinh kính mờ nổi chiều sâu Z */}
+              <div className="sat-chip-demo s1">
+                <div className="sat-icon-demo">
+                  <i className="fas fa-shield-alt"></i>
+                </div>
+                <span>Bảo hành 24T</span>
+              </div>
+
+              <div className="sat-chip-demo s2">
+                <div className="sat-icon-demo">
+                  <i className="fas fa-wand-magic-sparkles"></i>
+                </div>
+                <span>AI Nhận diện người</span>
+              </div>
+
+              <div className="sat-chip-demo s3">
+                <div className="sat-icon-demo">
+                  <i className="fas fa-bolt"></i>
+                </div>
+                <span>{flashBadgeText}</span>
               </div>
             </div>
           </div>
