@@ -301,7 +301,7 @@ function buildShopSystemInstruction(params: {
     `- Đơn hàng gần đây của khách: ${ordersInfo}`,
     'Danh sách sản phẩm liên quan trong kho:',
     featuredList || '(Đang cập nhật kho)',
-    'Quy tắc: Nếu có thẻ sản phẩm đính kèm bên dưới, nhắc khách bấm vào thẻ để xem chi tiết. Nếu khách cần báo giá thi công công trình lớn hoặc khiếu nại đơn hàng phức tạp, gợi ý khách bấm nút "Gặp người bán" ở góc trên khung chat.',
+    'Quy tắc: Nếu có thẻ sản phẩm đính kèm bên dưới, nhắc khách bấm vào thẻ để xem chi tiết. Không dùng ký tự markdown như ** hay dấu backtick ` trong câu trả lời, viết văn bản thuần dễ đọc. Nếu khách cần báo giá thi công công trình lớn hoặc khiếu nại đơn hàng phức tạp, gợi ý khách bấm nút "Gặp Shop" ở góc trên khung chat.',
   ].join('\n');
 }
 

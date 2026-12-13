@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { withAuthHeaders } from '../lib/clientAuth';
 
@@ -133,6 +134,15 @@ export default function ShopChatWidget() {
     }
   }, [messages, sending, open]);
 
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   const sendMessage = async (rawText: string) => {
     const trimmed = rawText.trim();
     if (!trimmed || sending || !sessionKey) return;
@@ -244,8 +254,22 @@ export default function ShopChatWidget() {
         )}
       </button>
 
-      {open && (
-        <div className="cios-chat-panel" role="dialog" aria-label="Hộp thoại Chat CIOs Camera">
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <div
+              className="cios-chat-backdrop"
+              onClick={() => setOpen(false)}
+              aria-hidden="true"
+            />
+            <div
+              className="cios-chat-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Hộp thoại Chat CIOs Camera"
+              onClick={(e) => e.stopPropagation()}
+            >
           {/* Header */}
           <div className="cios-chat-header">
             <div className="cios-chat-header-left">
@@ -446,7 +470,9 @@ export default function ShopChatWidget() {
             </button>
           </form>
         </div>
-      )}
+          </>,
+          document.body
+        )}
     </>
   );
 }
