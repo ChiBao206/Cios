@@ -282,8 +282,12 @@ export default function ChatScreen({ navigation, route }: Props) {
           >
             {messages.length === 0 && (
               <View style={styles.welcomeCard}>
-                <View style={styles.welcomeIcon}>
-                  <Ionicons name="videocam" size={22} color="#ffffff" />
+                <View style={[styles.welcomeIcon, { backgroundColor: 'transparent', overflow: 'hidden' }]}>
+                  <Image
+                    source={require('../../assets/logo-cios.png')}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
+                  />
                 </View>
                 <Text style={styles.welcomeTitle}>Xin chào! Mình là Trợ lý AI CIOs Camera</Text>
                 <Text style={styles.welcomeSub}>

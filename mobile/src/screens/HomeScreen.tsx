@@ -558,7 +558,11 @@ export default function HomeScreen() {
       <View style={styles.topHeader}>
         <View style={styles.brandRow}>
           <View style={styles.brandIcon}>
-            <Ionicons name="videocam" size={19} color="#ffffff" />
+            <Image
+              source={require('../../assets/logo-cios.png')}
+              style={styles.brandLogoImg}
+              contentFit="cover"
+            />
           </View>
           <View>
             <View style={styles.brandTitleRow}>
@@ -713,12 +717,17 @@ const styles = StyleSheet.create({
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   brandIcon: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    backgroundColor: '#0284c7',
+    backgroundColor: 'transparent',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  brandLogoImg: {
+    width: '100%',
+    height: '100%',
   },
   brandTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   brandName: { fontSize: 16, fontWeight: '900', color: '#0c4a6e' },

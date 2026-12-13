@@ -331,9 +331,14 @@ export default function ShopChatWidget() {
           <div className="cios-chat-body">
             {messages.length === 0 && (
               <div className="cios-chat-welcome">
-                <div className="cios-chat-welcome-icon">
-                  <i className="fas fa-video"></i>
-                </div>
+                  <div className="cios-chat-welcome-icon" style={{ background: 'transparent', padding: 0, overflow: 'hidden' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/logo-cios.png"
+                      alt="CIOs Camera"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+                    />
+                  </div>
                 <h4>Xin chào! Mình là Trợ lý AI CIOs Camera</h4>
                 <p>
                   Hỏi mình về camera Wifi/IP, đầu ghi, giá bán, bảo hành 24 tháng hoặc bấm{' '}

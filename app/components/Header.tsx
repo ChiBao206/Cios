@@ -41,7 +41,12 @@ export default function Header({ user, activePage, onLogout }: HeaderProps) {
           {/* Logo */}
           <Link href="/" className="brand-logo" onClick={handleHomeClick}>
             <div className="brand-icon">
-              <i className="fas fa-video"></i>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo-cios.png"
+                alt="Logo CIOs Camera"
+                className="brand-logo-img"
+              />
             </div>
             <div className="brand-info">
               <div className="brand-name">

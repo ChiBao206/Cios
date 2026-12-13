@@ -775,7 +775,16 @@ export default function AdminDashboard() {
 
       <div className="admin-layout">
         <aside className="admin-sidebar">
-          <div className="admin-logo"><h2><i className="fas fa-camera"></i> ADMIN </h2></div>
+          <div className="admin-logo">
+            <h2 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+              <img
+                src="/logo-cios.png"
+                alt="CIOs Camera"
+                style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'cover' }}
+              />
+              <span>ADMIN</span>
+            </h2>
+          </div>
           <ul className="admin-menu">
             <li className={activeTab === 'overview' ? 'active' : ''} onClick={() => setActiveTab('overview')}><i className="fas fa-chart-bar"></i> Tổng quan</li>
             <li className={activeTab === 'categories' ? 'active' : ''} onClick={() => setActiveTab('categories')}><i className="fas fa-folder"></i> Danh mục</li>

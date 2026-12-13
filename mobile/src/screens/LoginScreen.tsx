@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -231,8 +232,12 @@ export default function LoginScreen({ navigation }: Props) {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.card}>
-            <View style={styles.logoCircle}>
-              <Ionicons name="videocam" size={30} color="#ffffff" />
+            <View style={[styles.logoCircle, { backgroundColor: 'transparent', overflow: 'hidden' }]}>
+              <Image
+                source={require('../../assets/logo-cios.png')}
+                style={{ width: '100%', height: '100%' }}
+                contentFit="cover"
+              />
             </View>
             <Text style={styles.title}>{t.welcomeBack}</Text>
             <Text style={styles.sub}>{t.loginSub}</Text>
