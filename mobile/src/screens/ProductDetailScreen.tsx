@@ -321,6 +321,14 @@ export default function ProductDetailScreen({ route, navigation }: Props) {
       {/* Bottom Action Bar */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
+          onPress={() => navigation.navigate('Chat', { initialProduct: product })}
+          style={styles.chatAction}
+        >
+          <Ionicons name="chatbubble-ellipses-outline" size={19} color="#0284c7" />
+          <Text style={styles.chatActionText}>Chat ngay</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           disabled={outOfStock}
           onPress={() => {
             addToCart(product, qty);
@@ -467,12 +475,25 @@ const styles = StyleSheet.create({
   relatedPrice: { fontSize: 13.5, fontWeight: '800', color: '#e11d48' },
   bottomBar: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     padding: 12,
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e0f2fe',
+    alignItems: 'center',
   },
+  chatAction: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#f0f9ff',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    gap: 2,
+  },
+  chatActionText: { color: '#0284c7', fontWeight: '800', fontSize: 10.5 },
   secondaryAction: {
     flex: 1,
     flexDirection: 'row',

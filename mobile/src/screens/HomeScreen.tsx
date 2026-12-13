@@ -669,8 +669,15 @@ export default function HomeScreen() {
           />
         )}
 
-        {/* Floating Hotline & Zalo Quick Buttons */}
+        {/* Floating AI Chat, Zalo & Hotline Quick Buttons */}
         <View style={styles.floatingBox}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Chat')}
+            style={[styles.floatCircle, { backgroundColor: '#0c4a6e', borderWidth: 1.5, borderColor: '#38bdf8' }]}
+          >
+            <Ionicons name="sparkles" size={20} color="#ffffff" />
+            <View style={styles.chatOnlineDot} />
+          </TouchableOpacity>
           {!isOffline && (
             <TouchableOpacity
               onPress={() => Linking.openURL('https://zalo.me/0971024173')}
@@ -1007,10 +1014,22 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
     shadowColor: '#0c4a6e',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 5,
+  },
+  chatOnlineDot: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#4ade80',
+    borderWidth: 1.5,
+    borderColor: '#0c4a6e',
   },
 });

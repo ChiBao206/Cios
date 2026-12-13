@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { clearWebAuthSession, getWebAuthToken, withAuthHeaders } from '../lib/clientAuth';
+import AdminChatInbox from '../components/AdminChatInbox';
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -16,6 +17,7 @@ export default function AdminDashboard() {
   const [supports, setSupports] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
   const [vouchers, setVouchers] = useState<any[]>([]);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   const [systemSettings, setSystemSettings] = useState({
@@ -132,7 +134,7 @@ export default function AdminDashboard() {
     setIsLoading(true);
     try {
       const timestamp = new Date().getTime();
-      const [prodRes, catRes, ordRes, usrRes, revRes, supRes, projRes, setRes, vouRes] = await Promise.all([
+      const [prodRes, catRes, ordRes, usrRes, revRes, supRes, projRes, setRes, vouRes, chatRes] = await Promise.all([
         fetch(`/api/products?t=${timestamp}`, withAuthHeaders()), 
         fetch(`/api/categories?t=${timestamp}`, withAuthHeaders()), 
         fetch(`/api/orders?t=${timestamp}`, withAuthHeaders()), 
@@ -141,7 +143,8 @@ export default function AdminDashboard() {
         fetch(`/api/supports?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
         fetch(`/api/projects?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
         fetch(`/api/settings?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => null })),
-        fetch(`/api/vouchers?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] }))
+        fetch(`/api/vouchers?t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
+        fetch(`/api/chat?scope=admin&t=${timestamp}`, withAuthHeaders()).catch(() => ({ ok: false, json: () => ({ totalUnread: 0 }) }))
       ]);
       
       if(prodRes.ok) setProducts(await prodRes.json());
@@ -152,6 +155,10 @@ export default function AdminDashboard() {
       if(supRes.ok) setSupports(await supRes.json());
       if(projRes.ok) setProjects(await projRes.json());
       if(vouRes.ok) setVouchers(await vouRes.json());
+      if(chatRes.ok) {
+        const cData = await chatRes.json();
+        setChatUnreadCount(Number(cData?.totalUnread || 0));
+      }
       
       if(setRes.ok) {
         const sData = await setRes.json();
@@ -777,6 +784,14 @@ export default function AdminDashboard() {
             <li className={activeTab === 'projects' ? 'active' : ''} onClick={() => setActiveTab('projects')}><i className="fas fa-project-diagram"></i> Dự án</li>
             <li className={activeTab === 'reviews' ? 'active' : ''} onClick={() => setActiveTab('reviews')}><i className="fas fa-star"></i> Đánh giá</li>
             <li className={activeTab === 'customers' ? 'active' : ''} onClick={() => setActiveTab('customers')}><i className="fas fa-users"></i> Khách hàng</li>
+            <li className={activeTab === 'chat' ? 'active' : ''} onClick={() => setActiveTab('chat')} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span><i className="fas fa-robot"></i> Chat AI &amp; Khách</span>
+              {chatUnreadCount > 0 && (
+                <span style={{ background: '#ef4444', color: '#fff', fontSize: '11px', fontWeight: 800, padding: '1px 7px', borderRadius: '999px' }}>
+                  {chatUnreadCount}
+                </span>
+              )}
+            </li>
             <li className={activeTab === 'support' ? 'active' : ''} onClick={() => { setActiveTab('support'); setShowMobileChat(false); }}><i className="fas fa-headset"></i> Hỗ trợ</li>
             <li className={activeTab === 'vouchers' ? 'active' : ''} onClick={() => setActiveTab('vouchers')}><i className="fas fa-ticket-alt"></i> Mã giảm giá</li>
             <li className={activeTab === 'settings' ? 'active' : ''} onClick={() => setActiveTab('settings')}><i className="fas fa-cog"></i> Cài đặt hệ thống</li>
@@ -1232,6 +1247,10 @@ export default function AdminDashboard() {
                     </table>
                   </div>
                 </div>
+              )}
+
+              {activeTab === 'chat' && (
+                <AdminChatInbox onUnreadChange={setChatUnreadCount} />
               )}
 
               {activeTab === 'support' && (

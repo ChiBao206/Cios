@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import ShopChatWidget from './ShopChatWidget';
 
 export default function FloatingActions() {
   const scrollToTop = () => {
@@ -9,6 +10,7 @@ export default function FloatingActions() {
 
   return (
     <div className="floating-actions">
+      <ShopChatWidget />
       <a href="https://zalo.me/0971024173" target="_blank" rel="noopener noreferrer" className="float-pill zalo">
         <i className="fas fa-comment-dots"></i> <span>Chat Zalo</span>
       </a>

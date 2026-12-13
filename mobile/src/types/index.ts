@@ -147,3 +147,37 @@ export interface AppPreferences {
   saveSearchHistory: boolean;
   syncCloudData: boolean;
 }
+
+export interface ChatProductCard {
+  id: string;
+  name: string;
+  price: number;
+  old_price?: number;
+  image?: string;
+  sold?: number;
+  quantity?: number;
+}
+
+export interface ChatMessage {
+  _id?: string;
+  sender: 'user' | 'ai' | 'admin' | 'system';
+  senderName?: string;
+  text: string;
+  products?: ChatProductCard[];
+  createdAt?: string;
+}
+
+export interface ChatConversation {
+  _id?: string;
+  sessionKey: string;
+  userId?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  mode: 'ai' | 'human';
+  lastMessage?: string;
+  lastSender?: string;
+  unreadAdmin?: number;
+  unreadUser?: number;
+  lastMessageAt?: string;
+}

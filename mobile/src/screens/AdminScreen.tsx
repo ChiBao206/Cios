@@ -17,6 +17,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type {
   Category,
+  ChatConversation,
+  ChatMessage,
   Order,
   Product,
   ProjectItem,
@@ -37,6 +39,8 @@ import {
   deleteProject,
   deleteUserById,
   deleteVoucher,
+  fetchAdminChatDetail,
+  fetchAdminChatList,
   fetchAllOrders,
   fetchAllUsers,
   fetchCategories,
@@ -52,6 +56,8 @@ import {
   replySupportTicket,
   resolveImageUrl,
   saveSettings,
+  sendAdminChatReply,
+  switchChatMode,
   updateCategory,
   updateOrderStatus,
   updateProduct,
@@ -65,6 +71,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Admin'>;
 
 type AdminTab =
   | 'overview'
+  | 'chat'
   | 'orders'
   | 'products'
   | 'categories'
@@ -77,6 +84,7 @@ type AdminTab =
 
 const TABS: Array<{ key: AdminTab; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { key: 'overview', label: 'Tổng quan', icon: 'grid-outline' },
+  { key: 'chat', label: 'Chat AI', icon: 'chatbubble-ellipses-outline' },
   { key: 'orders', label: 'Đơn hàng', icon: 'receipt-outline' },
   { key: 'products', label: 'Sản phẩm', icon: 'cube-outline' },
   { key: 'categories', label: 'Danh mục', icon: 'pricetags-outline' },
@@ -111,6 +119,12 @@ export default function AdminScreen({ navigation }: Props) {
   const [vouchers, setVouchers] = useState<VoucherInfo[]>([]);
   const [supports, setSupports] = useState<SupportTicket[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [chatConversations, setChatConversations] = useState<ChatConversation[]>([]);
+  const [chatUnreadTotal, setChatUnreadTotal] = useState(0);
+  const [selectedChatConv, setSelectedChatConv] = useState<ChatConversation | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatReplyInput, setChatReplyInput] = useState('');
+  const [sendingChatReply, setSendingChatReply] = useState(false);
   const [settings, setSettings] = useState<StoreSettings>({
     saleDays: '1, 11, 15',
     saleDiscount: 5,
@@ -165,7 +179,7 @@ export default function AdminScreen({ navigation }: Props) {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [pRes, cRes, oRes, uRes, prRes, vRes, sRes, rRes, setRes] = await Promise.all([
+      const [pRes, cRes, oRes, uRes, prRes, vRes, sRes, rRes, setRes, chatRes] = await Promise.all([
         fetchProducts(true),
         fetchCategories(),
         fetchAllOrders(),
@@ -175,6 +189,7 @@ export default function AdminScreen({ navigation }: Props) {
         fetchSupports(),
         fetchReviews(),
         fetchSettings(),
+        fetchAdminChatList().catch(() => ({ conversations: [], totalUnread: 0 })),
       ]);
       setProducts(pRes.data || []);
       setCategories(cRes.data || []);
@@ -184,6 +199,8 @@ export default function AdminScreen({ navigation }: Props) {
       setVouchers(vRes || []);
       setSupports(sRes || []);
       setReviews(rRes || []);
+      setChatConversations(chatRes.conversations || []);
+      setChatUnreadTotal(chatRes.totalUnread || 0);
       if (setRes) setSettings(setRes);
     } finally {
       setLoading(false);
@@ -193,6 +210,34 @@ export default function AdminScreen({ navigation }: Props) {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  const openAdminChatRoom = useCallback(async (conv: ChatConversation) => {
+    if (!conv._id) return;
+    setSelectedChatConv(conv);
+    const detail = await fetchAdminChatDetail(conv._id);
+    if (detail.conversation) setSelectedChatConv(detail.conversation);
+    setChatMessages(detail.messages);
+    const list = await fetchAdminChatList().catch(() => ({ conversations: [], totalUnread: 0 }));
+    setChatConversations(list.conversations);
+    setChatUnreadTotal(list.totalUnread);
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'chat') return;
+    const timer = setInterval(async () => {
+      const list = await fetchAdminChatList().catch(() => null);
+      if (list) {
+        setChatConversations(list.conversations);
+        setChatUnreadTotal(list.totalUnread);
+      }
+      if (selectedChatConv?._id) {
+        const detail = await fetchAdminChatDetail(selectedChatConv._id).catch(() => null);
+        if (detail?.conversation) setSelectedChatConv(detail.conversation);
+        if (detail?.messages) setChatMessages(detail.messages);
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [activeTab, selectedChatConv?._id]);
 
   const metrics = useMemo(() => {
     let validOrders = 0;
@@ -448,11 +493,13 @@ export default function AdminScreen({ navigation }: Props) {
           {TABS.map((t) => {
             const active = activeTab === t.key;
             const badgeNum =
-              t.key === 'orders'
-                ? metrics.pendingOrders
-                : t.key === 'support'
-                  ? metrics.pendingSupport
-                  : 0;
+              t.key === 'chat'
+                ? chatUnreadTotal
+                : t.key === 'orders'
+                  ? metrics.pendingOrders
+                  : t.key === 'support'
+                    ? metrics.pendingSupport
+                    : 0;
             return (
               <TouchableOpacity
                 key={t.key}
@@ -665,6 +712,227 @@ export default function AdminScreen({ navigation }: Props) {
                         </View>
                       );
                     })}
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* 1B. LIVE AI & SELLER CHAT INBOX */}
+          {activeTab === 'chat' && (
+            <View style={{ gap: 10 }}>
+              {!selectedChatConv ? (
+                <>
+                  <View style={styles.sectionCard}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.sectionHeaderTitle}>
+                        Hộp thư Chat AI &amp; Khách ({chatConversations.length})
+                      </Text>
+                      <TouchableOpacity
+                        onPress={async () => {
+                          const list = await fetchAdminChatList();
+                          setChatConversations(list.conversations);
+                          setChatUnreadTotal(list.totalUnread);
+                        }}
+                        style={styles.editBtn}
+                      >
+                        <Ionicons name="refresh" size={14} color="#0284c7" />
+                        <Text style={styles.editBtnText}>Làm mới</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.meta}>
+                      Chạm vào khách hàng để xem nội dung AI đã tư vấn hoặc tiếp nhận trả lời trực tiếp.
+                    </Text>
+                  </View>
+
+                  {chatConversations.length === 0 ? (
+                    <View style={styles.card}>
+                      <Text style={styles.meta}>Chưa có khách hàng nào nhắn vào Chatbox AI.</Text>
+                    </View>
+                  ) : (
+                    chatConversations.map((c, idx) => {
+                      const unread = Number(c.unreadAdmin || 0);
+                      return (
+                        <TouchableOpacity
+                          key={c._id || idx}
+                          onPress={() => openAdminChatRoom(c)}
+                          style={[
+                            styles.card,
+                            unread > 0 && { borderColor: '#0284c7', borderLeftWidth: 4 },
+                          ]}
+                        >
+                          <View style={styles.rowBetween}>
+                            <View style={styles.rowCenter}>
+                              <View style={[styles.userAvatar, { backgroundColor: '#0284c7' }]}>
+                                <Text style={styles.userAvatarText}>
+                                  {(c.customerName || 'K').charAt(0).toUpperCase()}
+                                </Text>
+                              </View>
+                              <View>
+                                <Text style={styles.cardTitle}>{c.customerName || 'Khách hàng'}</Text>
+                                <Text style={styles.meta}>
+                                  {c.customerPhone || c.customerEmail || c.sessionKey}
+                                </Text>
+                              </View>
+                            </View>
+                            <View style={styles.rowCenter}>
+                              <View
+                                style={[
+                                  styles.statusBadge,
+                                  { backgroundColor: c.mode === 'human' ? '#fef2f2' : '#e0f2fe' },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.statusBadgeText,
+                                    { color: c.mode === 'human' ? '#dc2626' : '#0284c7' },
+                                  ]}
+                                >
+                                  {c.mode === 'human' ? 'Cần Shop' : 'AI trực'}
+                                </Text>
+                              </View>
+                              {unread > 0 && (
+                                <View style={styles.tabBadge}>
+                                  <Text style={styles.tabBadgeText}>{unread}</Text>
+                                </View>
+                              )}
+                            </View>
+                          </View>
+                          <Text style={styles.meta} numberOfLines={2}>
+                            {c.lastMessage || 'Bắt đầu cuộc trò chuyện'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })
+                  )}
+                </>
+              ) : (
+                <View style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <TouchableOpacity
+                      onPress={() => setSelectedChatConv(null)}
+                      style={styles.rowCenter}
+                    >
+                      <Ionicons name="arrow-back" size={18} color="#0c4a6e" />
+                      <Text style={styles.cardTitle}>
+                        {selectedChatConv.customerName || 'Khách hàng'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={async () => {
+                        if (!selectedChatConv._id) return;
+                        const nextMode = selectedChatConv.mode === 'ai' ? 'human' : 'ai';
+                        const res = await switchChatMode({
+                          conversationId: selectedChatConv._id,
+                          mode: nextMode,
+                        });
+                        setSelectedChatConv(res.conversation);
+                        setChatMessages(res.messages);
+                      }}
+                      style={styles.editBtn}
+                    >
+                      <Text style={styles.editBtnText}>
+                        {selectedChatConv.mode === 'ai' ? 'Tiếp nhận (Tắt AI)' : 'Bật lại AI'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ gap: 8, paddingVertical: 6 }}>
+                    {chatMessages.map((m, i) => {
+                      const isShop = m.sender === 'admin' || m.sender === 'ai';
+                      if (m.sender === 'system') {
+                        return (
+                          <Text
+                            key={m._id || i}
+                            style={{
+                              fontSize: 11,
+                              color: '#0369a1',
+                              textAlign: 'center',
+                              backgroundColor: '#e0f2fe',
+                              paddingVertical: 4,
+                              paddingHorizontal: 10,
+                              borderRadius: 999,
+                            }}
+                          >
+                            {m.text}
+                          </Text>
+                        );
+                      }
+                      return (
+                        <View
+                          key={m._id || i}
+                          style={{
+                            alignSelf: isShop ? 'flex-end' : 'flex-start',
+                            maxWidth: '86%',
+                            backgroundColor:
+                              m.sender === 'admin'
+                                ? '#0284c7'
+                                : m.sender === 'ai'
+                                  ? '#e0f2fe'
+                                  : '#f1f5f9',
+                            padding: 10,
+                            borderRadius: 12,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              fontWeight: '800',
+                              color: m.sender === 'admin' ? '#e0f2fe' : '#0c4a6e',
+                              marginBottom: 2,
+                            }}
+                          >
+                            {m.sender === 'admin'
+                              ? 'Shop CIOs (Bạn)'
+                              : m.sender === 'ai'
+                                ? 'Trợ lý AI CIOs'
+                                : selectedChatConv.customerName || 'Khách'}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 13,
+                              color: m.sender === 'admin' ? '#ffffff' : '#0f172a',
+                              lineHeight: 18,
+                            }}
+                          >
+                            {m.text}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  <View style={styles.rowGap}>
+                    <TextInput
+                      value={chatReplyInput}
+                      onChangeText={setChatReplyInput}
+                      placeholder="Nhập trả lời trực tiếp cho khách..."
+                      placeholderTextColor="#94a3b8"
+                      style={[styles.input, { flex: 1, marginBottom: 0 }]}
+                    />
+                    <TouchableOpacity
+                      disabled={sendingChatReply || !chatReplyInput.trim()}
+                      onPress={async () => {
+                        if (!selectedChatConv._id || !chatReplyInput.trim()) return;
+                        setSendingChatReply(true);
+                        try {
+                          const res = await sendAdminChatReply(
+                            selectedChatConv._id,
+                            chatReplyInput.trim()
+                          );
+                          if (res.conversation) setSelectedChatConv(res.conversation);
+                          setChatMessages(res.messages);
+                          setChatReplyInput('');
+                        } catch (err) {
+                          Alert.alert('Lỗi', err instanceof Error ? err.message : 'Gửi thất bại.');
+                        } finally {
+                          setSendingChatReply(false);
+                        }
+                      }}
+                      style={styles.inlineSaveBtn}
+                    >
+                      <Text style={styles.inlineSaveText}>Gửi</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               )}

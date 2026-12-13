@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   CartItem,
   Category,
+  ChatConversation,
+  ChatMessage,
   LocationItem,
   Order,
   Product,
@@ -708,4 +710,143 @@ export async function deleteVoucher(id: string): Promise<void> {
     method: 'DELETE',
   });
   if (!res.ok) throw new Error('Không thể xóa mã giảm giá.');
+}
+
+// ==========================================
+// AI + LIVE SELLER CHATBOX
+// ==========================================
+const GUEST_CHAT_KEY = 'cios_mobile_chat_guest_key';
+
+export async function getOrCreateMobileChatKey(userId?: string | number): Promise<string> {
+  if (userId) return `user:${String(userId)}`;
+  const existing = await AsyncStorage.getItem(GUEST_CHAT_KEY).catch(() => null);
+  if (existing) return existing;
+  const generated = `guest:${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+  await AsyncStorage.setItem(GUEST_CHAT_KEY, generated).catch(() => {});
+  return generated;
+}
+
+export async function fetchCustomerChat(
+  sessionKey: string,
+  markRead = true
+): Promise<{ conversation: ChatConversation; messages: ChatMessage[] }> {
+  const res = await fetchWithTimeout(
+    `/api/chat?sessionKey=${encodeURIComponent(sessionKey)}&markRead=${markRead ? '1' : '0'}`
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { message?: string }).message || 'Không thể tải cuộc trò chuyện.');
+  }
+  return {
+    conversation: (data as { conversation?: ChatConversation }).conversation || { sessionKey, mode: 'ai' },
+    messages: Array.isArray((data as { messages?: ChatMessage[] }).messages)
+      ? ((data as { messages: ChatMessage[] }).messages)
+      : [],
+  };
+}
+
+export async function sendCustomerChatMessage(payload: {
+  sessionKey: string;
+  text: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+}): Promise<{ conversation: ChatConversation; messages: ChatMessage[] }> {
+  const res = await fetchWithTimeout('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'send', ...payload }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { message?: string }).message || 'Không thể gửi tin nhắn.');
+  }
+  return {
+    conversation: (data as { conversation?: ChatConversation }).conversation || {
+      sessionKey: payload.sessionKey,
+      mode: 'ai',
+    },
+    messages: Array.isArray((data as { messages?: ChatMessage[] }).messages)
+      ? ((data as { messages: ChatMessage[] }).messages)
+      : [],
+  };
+}
+
+export async function switchChatMode(payload: {
+  sessionKey?: string;
+  conversationId?: string;
+  mode: 'ai' | 'human';
+  customerName?: string;
+  customerPhone?: string;
+}): Promise<{ conversation: ChatConversation; messages: ChatMessage[] }> {
+  const res = await fetchWithTimeout('/api/chat', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { message?: string }).message || 'Không thể chuyển chế độ chat.');
+  }
+  return {
+    conversation: (data as { conversation?: ChatConversation }).conversation || {
+      sessionKey: payload.sessionKey || '',
+      mode: payload.mode,
+    },
+    messages: Array.isArray((data as { messages?: ChatMessage[] }).messages)
+      ? ((data as { messages: ChatMessage[] }).messages)
+      : [],
+  };
+}
+
+export async function fetchAdminChatList(): Promise<{
+  conversations: ChatConversation[];
+  totalUnread: number;
+}> {
+  const res = await fetchWithTimeout('/api/chat?scope=admin');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return { conversations: [], totalUnread: 0 };
+  return {
+    conversations: Array.isArray((data as { conversations?: ChatConversation[] }).conversations)
+      ? ((data as { conversations: ChatConversation[] }).conversations)
+      : [],
+    totalUnread: Number((data as { totalUnread?: number }).totalUnread || 0),
+  };
+}
+
+export async function fetchAdminChatDetail(
+  conversationId: string
+): Promise<{ conversation: ChatConversation | null; messages: ChatMessage[] }> {
+  const res = await fetchWithTimeout(
+    `/api/chat?scope=admin&conversationId=${encodeURIComponent(conversationId)}`
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return { conversation: null, messages: [] };
+  return {
+    conversation: (data as { conversation?: ChatConversation }).conversation || null,
+    messages: Array.isArray((data as { messages?: ChatMessage[] }).messages)
+      ? ((data as { messages: ChatMessage[] }).messages)
+      : [],
+  };
+}
+
+export async function sendAdminChatReply(
+  conversationId: string,
+  text: string
+): Promise<{ conversation: ChatConversation | null; messages: ChatMessage[] }> {
+  const res = await fetchWithTimeout('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'admin_reply', conversationId, text }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { message?: string }).message || 'Không thể gửi phản hồi.');
+  }
+  return {
+    conversation: (data as { conversation?: ChatConversation }).conversation || null,
+    messages: Array.isArray((data as { messages?: ChatMessage[] }).messages)
+      ? ((data as { messages: ChatMessage[] }).messages)
+      : [],
+  };
 }

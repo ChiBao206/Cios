@@ -15,6 +15,7 @@ export type RootStackParamList = {
   Notifications: undefined;
   Settings: undefined;
   Admin: undefined;
+  Chat: { initialProduct?: Product } | undefined;
   Login: undefined;
   Register: undefined;
 };
