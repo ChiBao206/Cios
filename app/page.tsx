@@ -10,6 +10,7 @@ import Footer from "@/app/components/Footer";
 import FloatingActions from "@/app/components/FloatingActions";
 import HomeHero3D from "@/app/components/HomeHero3D";
 import HomeShowcaseSections from "@/app/components/HomeShowcaseSections";
+import ProductCard3D from "@/app/components/ProductCard3D";
 import { clearWebAuthSession, withAuthHeaders } from "./lib/clientAuth";
 import db from "../db.json";
 
@@ -995,103 +996,51 @@ export default function Home() {
           )}
 
           {/* SẢN PHẨM BÁN CHẠY NHẤT (HOT) */}
-          <div className="content-section-hot" style={{ marginBottom: '40px' }}>
-            <div className="section-header-modern">
+          <div className="content-section-hot" style={{ marginBottom: '44px' }}>
+            <div className="section-header-modern section-header-3d">
               <div className="section-title-modern">
-                <span className="title-accent"></span>
+                <span className="title-accent title-accent-3d"></span>
                 Top Bán Chạy Nhất
+                <span className="section-hot-pill-3d">
+                  <i className="fas fa-bolt"></i> HOT 3D
+                </span>
               </div>
-              <span style={{ fontSize: '13px', color: '#0284c7', fontWeight: '700' }}>
-                <i className="fas fa-fire" style={{ color: '#f43f5e' }}></i> Đang được ưa chuộng
+              <span className="section-trend-pill">
+                <i className="fas fa-fire"></i> Đang được ưa chuộng
               </span>
             </div>
 
-            <div className="products-grid-modern">
-              {hotProducts.map((product) => (
-                <div className="product-card-modern" key={product.id || product._id}>
-                  <div className="card-badge-tag">TOP BÁN CHẠY</div>
-                  
-                  <div 
-                    className={`card-fav-btn ${isFavorite(product) ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      toggleFavorite(product);
-                    }}
-                    style={{
-                      color: isFavorite(product) ? '#ef4444' : undefined,
-                      borderColor: isFavorite(product) ? '#f87171' : undefined,
-                      backgroundColor: isFavorite(product) ? '#ffffff' : undefined,
-                      boxShadow: isFavorite(product) ? '0 2px 10px rgba(239, 68, 68, 0.35)' : undefined
-                    }}
-                    title={isFavorite(product) ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
-                  >
-                    <i className="fas fa-heart" style={{ color: isFavorite(product) ? '#ef4444' : undefined }}></i>
-                  </div>
-
-                  <div className="card-img-wrapper">
-                    <Link href={`/product/${product.id || product._id}`} onClick={handleProductClick}>
-                      <img src={product.image} alt={product.name} />
-                    </Link>
-                  </div>
-
-                  <div className="card-info-content">
-                    <Link href={`/product/${product.id || product._id}`} onClick={handleProductClick}>
-                      <h3 className="card-product-title">{product.name}</h3>
-                    </Link>
-
-                    <div className="card-price-container">
-                      {isSaleDay && saleDiscount > 0 ? (
-                        <>
-                          <span className="current-price">
-                            {(Number(product.price) * (1 - saleDiscount / 100)).toLocaleString("vi-VN")} đ
-                          </span>
-                          <span className="old-price">
-                            {Number(product.price).toLocaleString("vi-VN")} đ
-                          </span>
-                        </>
-                      ) : (
-                        <span className="current-price">
-                          {Number(product.price).toLocaleString("vi-VN")} đ
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="card-stock-label">
-                      <i className="fas fa-check-circle"></i> Sẵn hàng: {product.quantity} sản phẩm
-                    </div>
-
-                    {Number(product.quantity) > 0 ? (
-                      <button 
-                        className="btn-card-action"
-                        onClick={() => {
-                          if (!user) {
-                            alert("Vui lòng đăng nhập để mua hàng!");
-                            router.push('/login');
-                          } else {
-                            addToCart(product);
-                            router.push('/cart');
-                          }
-                        }}
-                      >
-                        <i className="fas fa-bolt"></i> Mua Ngay
-                      </button>
-                    ) : (
-                      <button className="btn-card-action" disabled>
-                        Tạm hết hàng
-                      </button>
-                    )}
-                  </div>
-                </div>
+            <div className="products-grid-modern products-grid-3d">
+              {hotProducts.map((product, idx) => (
+                <ProductCard3D
+                  key={product.id || product._id}
+                  product={product}
+                  variant="hot"
+                  index={idx}
+                  isFavorite={isFavorite(product)}
+                  isSaleDay={isSaleDay}
+                  saleDiscount={saleDiscount}
+                  onToggleFavorite={toggleFavorite}
+                  onProductClick={handleProductClick}
+                  onActionClick={(prod) => {
+                    if (!user) {
+                      alert("Vui lòng đăng nhập để mua hàng!");
+                      router.push('/login');
+                    } else {
+                      addToCart(prod);
+                      router.push('/cart');
+                    }
+                  }}
+                />
               ))}
             </div>
           </div>
 
           {/* TẤT CẢ SẢN PHẨM */}
           <div className="content-section-products">
-            <div className="section-header-modern">
+            <div className="section-header-modern section-header-3d">
               <div className="section-title-modern">
-                <span className="title-accent"></span>
+                <span className="title-accent title-accent-3d"></span>
                 Tất Cả Sản Phẩm
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -1106,97 +1055,43 @@ export default function Home() {
                     <i className="fas fa-times-circle"></i>
                   </button>
                 )}
-                <span style={{ fontSize: '13px', color: '#64748b' }}>
-                  Hiển thị {filteredProducts.length} sản phẩm
+                <span className="section-count-pill">
+                  <i className="fas fa-cubes"></i> Hiển thị {filteredProducts.length} sản phẩm
                 </span>
               </div>
             </div>
 
             {currentProducts.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', background: '#ffffff', borderRadius: '16px', border: '1px solid #bae6fd' }}>
+              <div style={{ textAlign: 'center', padding: '60px 20px', background: '#ffffff', borderRadius: '20px', border: '1px solid #bae6fd', boxShadow: '0 14px 32px rgba(2, 132, 199, 0.1)' }}>
                 <i className="fas fa-search" style={{ fontSize: '48px', color: '#bae6fd', marginBottom: '16px' }}></i>
                 <h3 style={{ color: '#0c4a6e', marginBottom: '8px' }}>Không tìm thấy sản phẩm phù hợp</h3>
                 <p style={{ color: '#64748b', fontSize: '14px' }}>Hãy thử điều chỉnh từ khóa tìm kiếm hoặc mức giá</p>
               </div>
             ) : (
-              <div className="products-grid-modern">
-                {currentProducts.map((product) => (
-                  <div className="product-card-modern" key={product.id || product._id}>
-                    {isSaleDay && saleDiscount > 0 && (
-                      <div className="card-badge-discount">-{saleDiscount}%</div>
-                    )}
-
-                    <div 
-                      className={`card-fav-btn ${isFavorite(product) ? 'active' : ''}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        toggleFavorite(product);
-                      }}
-                      style={{
-                        color: isFavorite(product) ? '#ef4444' : undefined,
-                        borderColor: isFavorite(product) ? '#f87171' : undefined,
-                        backgroundColor: isFavorite(product) ? '#ffffff' : undefined,
-                        boxShadow: isFavorite(product) ? '0 2px 10px rgba(239, 68, 68, 0.35)' : undefined
-                      }}
-                      title={isFavorite(product) ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
-                    >
-                      <i className="fas fa-heart" style={{ color: isFavorite(product) ? '#ef4444' : undefined }}></i>
-                    </div>
-
-                    <div className="card-img-wrapper">
-                      <Link href={`/product/${product.id || product._id}`} onClick={handleProductClick}>
-                        <img src={product.image} alt={product.name} />
-                      </Link>
-                    </div>
-
-                    <div className="card-info-content">
-                      <Link href={`/product/${product.id || product._id}`} onClick={handleProductClick}>
-                        <h3 className="card-product-title">{product.name}</h3>
-                      </Link>
-
-                      <div className="card-price-container">
-                        {isSaleDay && saleDiscount > 0 ? (
-                          <>
-                            <span className="current-price">
-                              {(Number(product.price) * (1 - saleDiscount / 100)).toLocaleString("vi-VN")} đ
-                            </span>
-                            <span className="old-price">
-                              {Number(product.price).toLocaleString("vi-VN")} đ
-                            </span>
-                          </>
-                        ) : (
-                          <span className="current-price">
-                            {Number(product.price).toLocaleString("vi-VN")} đ
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="card-stock-label">
-                        <i className="fas fa-tag"></i> Còn: {product.quantity} cái
-                      </div>
-
-                      {Number(product.quantity) > 0 ? (
-                        <button 
-                          className="btn-card-action"
-                          onClick={() => {
-                            if (!user) {
-                              alert("Vui lòng đăng nhập để thêm vào giỏ hàng!");
-                              router.push('/login');
-                            } else {
-                              addToCart(product);
-                            }
-                          }}
-                        >
-                          <i className="fas fa-cart-plus"></i> Thêm Vào Giỏ
-                        </button>
-                      ) : (
-                        <button className="btn-card-action" disabled>
-                          Tạm hết hàng
-                        </button>
-                      )}
-                    </div>
-                  </div>
+              <div
+                key={`grid-${selectedCategory}-${currentPage}`}
+                className="products-grid-modern products-grid-3d"
+              >
+                {currentProducts.map((product, idx) => (
+                  <ProductCard3D
+                    key={product.id || product._id}
+                    product={product}
+                    variant="catalog"
+                    index={idx}
+                    isFavorite={isFavorite(product)}
+                    isSaleDay={isSaleDay}
+                    saleDiscount={saleDiscount}
+                    onToggleFavorite={toggleFavorite}
+                    onProductClick={handleProductClick}
+                    onActionClick={(prod) => {
+                      if (!user) {
+                        alert("Vui lòng đăng nhập để thêm vào giỏ hàng!");
+                        router.push('/login');
+                      } else {
+                        addToCart(prod);
+                      }
+                    }}
+                  />
                 ))}
               </div>
             )}

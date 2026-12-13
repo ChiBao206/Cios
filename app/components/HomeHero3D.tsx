@@ -91,9 +91,6 @@ export default function HomeHero3D({
   const featuredImg = featuredProduct?.image || "/uploads/32.jpg";
   const rawName = featuredProduct?.name || "Imou Ranger 2 AI 360°";
   const displayName = /imou ranger 2/i.test(rawName) ? "Imou Ranger 2 AI 360°" : rawName;
-  const basePrice = Number(featuredProduct?.price || 550000);
-  const displayPrice =
-    saleDiscount > 0 ? Math.round(basePrice * (1 - saleDiscount / 100)) : basePrice;
   const flashBadgeText = saleDiscount > 0 ? `Flash Sale -${saleDiscount}%` : "Flash Sale -20%";
 
   return (
@@ -182,17 +179,15 @@ export default function HomeHero3D({
               <div className="holo-ring-demo" aria-hidden="true"></div>
               <div className="holo-ring-demo r2" aria-hidden="true"></div>
 
-              {/* Thẻ Camera 3D kính trắng sứ lơ lửng */}
+              {/* Thẻ Camera 3D kính trắng sứ lơ lửng (chỉ hình camera, không để giá) */}
               <Link
                 href={`/product/${featuredId}`}
-                className="camera-card-3d-demo"
+                className="camera-card-3d-demo camera-card-only"
                 title={`Xem chi tiết ${displayName}`}
+                aria-label={displayName}
               >
+                <div className="camera-card-glow-aura" aria-hidden="true"></div>
                 <img src={featuredImg} alt={displayName} />
-                <div className="camera-card-label-demo">
-                  <strong>{displayName}</strong>
-                  <span>{displayPrice.toLocaleString("vi-VN")} đ</span>
-                </div>
               </Link>
 
               {/* 3 Thẻ vệ tinh kính mờ nổi chiều sâu Z */}
