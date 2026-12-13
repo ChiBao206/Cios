@@ -8,7 +8,8 @@ import NotifBadge from "@/app/components/NotifBadge";
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 import FloatingActions from "@/app/components/FloatingActions";
-import AndroidApkLink from "@/app/components/AndroidApkLink";
+import HomeHero3D from "@/app/components/HomeHero3D";
+import HomeShowcaseSections from "@/app/components/HomeShowcaseSections";
 import { clearWebAuthSession, withAuthHeaders } from "./lib/clientAuth";
 import db from "../db.json";
 
@@ -601,72 +602,13 @@ export default function Home() {
         </button>
       </div>
 
-      {/* 2. MODERN HERO BANNER */}
-      <section className="modern-hero">
-        <div className="hero-grid">
-          <div>
-            <div className="hero-badge-pill">
-              <i className="fas fa-shield-virus"></i> CÔNG NGHỆ CAMERA AI 4.0 TIÊN TIẾN
-            </div>
-            <h1 className="hero-title">
-              Giải Pháp An Ninh & Giám Sát Toàn Diện Cho Ngôi Nhà
-            </h1>
-            <p className="hero-desc">
-              CIOs Security mang đến hệ sinh thái camera thông minh độ nét 4K Ultra HD, phát hiện chuyển động bằng AI và đàm thoại 2 chiều theo thời gian thực.
-            </p>
-            <div className="hero-actions">
-              <button 
-                className="btn-hero-primary"
-                onClick={() => router.push('/contact')}
-              >
-                <i className="fas fa-phone-alt"></i> Nhận Tư Vấn Miễn Phí
-              </button>
-              <button 
-                className="btn-hero-secondary"
-                onClick={() => {
-                  const elem = document.getElementById('products-section');
-                  if (elem) elem.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                <i className="fas fa-shopping-bag"></i> Khám Phá Sản Phẩm
-              </button>
-              <AndroidApkLink variant="hero" />
-            </div>
-          </div>
-
-          <div className="hero-visual-card">
-            <div className="hero-feature-pill">
-              <div className="hero-feature-icon">
-                <i className="fas fa-eye"></i>
-              </div>
-              <div>
-                <strong style={{ display: 'block', fontSize: '15px' }}>Độ Phân Giải 4K Ultra HD</strong>
-                <span style={{ fontSize: '12.5px', color: '#e0f2fe' }}>Ghi hình sắc nét cả ngày lẫn đêm có màu</span>
-              </div>
-            </div>
-
-            <div className="hero-feature-pill">
-              <div className="hero-feature-icon">
-                <i className="fas fa-brain"></i>
-              </div>
-              <div>
-                <strong style={{ display: 'block', fontSize: '15px' }}>Nhận Diện Chuyển Động AI</strong>
-                <span style={{ fontSize: '12.5px', color: '#e0f2fe' }}>Báo động chuẩn xác qua Smartphone tức thì</span>
-              </div>
-            </div>
-
-            <div className="hero-feature-pill">
-              <div className="hero-feature-icon">
-                <i className="fas fa-cloud-upload-alt"></i>
-              </div>
-              <div>
-                <strong style={{ display: 'block', fontSize: '15px' }}>Lưu Trữ Đám Mây & Thẻ Nhớ</strong>
-                <span style={{ fontSize: '12.5px', color: '#e0f2fe' }}>Bảo mật dữ liệu chuẩn mã hóa ngân hàng</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 2. MODERN 3D INTERACTIVE HERO BANNER & BRAND MARQUEE */}
+      <HomeHero3D
+        onConsultClick={() => router.push('/contact')}
+        onExploreClick={scrollToProducts}
+        featuredProduct={hotProducts[0] || products[0] || null}
+        totalProductsCount={products.length}
+      />
 
       {/* 3. THANH CAM KẾT (TRUST FEATURES BAR) */}
       <div className="trust-bar">
@@ -1145,9 +1087,22 @@ export default function Home() {
                 <span className="title-accent"></span>
                 Tất Cả Sản Phẩm
               </div>
-              <span style={{ fontSize: '13px', color: '#64748b' }}>
-                Hiển thị {filteredProducts.length} sản phẩm
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {searchTerm.trim() !== "" && (
+                  <button
+                    type="button"
+                    className="active-search-clear-pill"
+                    onClick={() => setSearchTerm("")}
+                    title="Xóa từ khóa lọc"
+                  >
+                    <span>Đang lọc: &ldquo;{searchTerm}&rdquo;</span>
+                    <i className="fas fa-times-circle"></i>
+                  </button>
+                )}
+                <span style={{ fontSize: '13px', color: '#64748b' }}>
+                  Hiển thị {filteredProducts.length} sản phẩm
+                </span>
+              </div>
             </div>
 
             {currentProducts.length === 0 ? (
@@ -1272,6 +1227,17 @@ export default function Home() {
           </div>
         </main>
       </div>
+
+      {/* 4.5 CÁC MỤC QUẢNG BÁ, GIẢI PHÁP 3D, VIDEO, DỰ ÁN & ĐÁNH GIÁ */}
+      <HomeShowcaseSections
+        onSelectCategorySearch={(keyword) => {
+          setSelectedCategory("all");
+          setMinPrice(0);
+          setMaxPrice(5000000);
+          setSearchTerm(keyword);
+          scrollToProducts();
+        }}
+      />
 
       {/* 5. FLOATING SPEED DIAL */}
       <FloatingActions />
