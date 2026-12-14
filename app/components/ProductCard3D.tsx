@@ -2,6 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import {
+  Award,
+  Check,
+  Eye,
+  Heart,
+  Plus,
+  ShoppingCart,
+  Star,
+  Zap,
+} from "lucide-react";
 
 interface ProductCard3DProps {
   product: any;
@@ -83,7 +93,7 @@ export default function ProductCard3D({
         <div className="pro-card-top-meta">
           {variant === "hot" ? (
             <span className="pro-badge-bestseller">
-              <i className="fas fa-award"></i> Bán chạy
+              <Award size={12} strokeWidth={2.4} /> Bán chạy
             </span>
           ) : isSaleDay && saleDiscount > 0 ? (
             <span className="pro-badge-discount">-{saleDiscount}%</span>
@@ -102,7 +112,11 @@ export default function ProductCard3D({
             title={isFavorite ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
             aria-label={isFavorite ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
           >
-            <i className={isFavorite ? "fas fa-heart" : "far fa-heart"}></i>
+            <Heart
+              size={15}
+              strokeWidth={2.2}
+              fill={isFavorite ? "currentColor" : "none"}
+            />
           </button>
         </div>
 
@@ -121,7 +135,7 @@ export default function ProductCard3D({
             onClick={onProductClick}
             className="pro-quick-view"
           >
-            <i className="far fa-eye"></i>
+            <Eye size={13} strokeWidth={2.2} />
             <span>Chi tiết</span>
           </Link>
           {quantityNum > 0 && (
@@ -130,7 +144,11 @@ export default function ProductCard3D({
               className="pro-quick-add"
               onClick={handleAction}
             >
-              <i className={justAdded ? "fas fa-check" : "fas fa-plus"}></i>
+              {justAdded ? (
+                <Check size={13} strokeWidth={2.6} />
+              ) : (
+                <Plus size={13} strokeWidth={2.6} />
+              )}
               <span>{justAdded ? "Đã thêm" : "Thêm nhanh"}</span>
             </button>
           )}
@@ -156,7 +174,7 @@ export default function ProductCard3D({
 
         <div className="pro-card-rating-row">
           <span className="pro-rating-star">
-            <i className="fas fa-star"></i> 4.9
+            <Star size={12} fill="#f59e0b" color="#f59e0b" /> 4.9
           </span>
           <span className="pro-rating-sep">•</span>
           <span className="pro-sold-text">
@@ -185,15 +203,13 @@ export default function ProductCard3D({
               onClick={handleAction}
               title={variant === "hot" ? "Mua ngay" : "Thêm vào giỏ hàng"}
             >
-              <i
-                className={
-                  justAdded
-                    ? "fas fa-check"
-                    : variant === "hot"
-                    ? "fas fa-bolt"
-                    : "fas fa-cart-plus"
-                }
-              ></i>
+              {justAdded ? (
+                <Check size={14} strokeWidth={2.6} />
+              ) : variant === "hot" ? (
+                <Zap size={14} strokeWidth={2.4} />
+              ) : (
+                <ShoppingCart size={14} strokeWidth={2.3} />
+              )}
               <span>{justAdded ? "Xong" : variant === "hot" ? "Mua" : "Giỏ"}</span>
             </button>
           ) : (
