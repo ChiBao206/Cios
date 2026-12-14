@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import AndroidApkLink from "./AndroidApkLink";
 
 interface HomeShowcaseSectionsProps {
   onSelectCategorySearch?: (keyword: string) => void;
@@ -530,38 +529,6 @@ export default function HomeShowcaseSections({
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 6. BANNER QUẢNG BÁ CTA 3D CUỐI TRANG */}
-      <section className="showcase-section showcase-cta-section" data-reveal-3d>
-        <div className="showcase-container">
-          <div className="cta-3d-banner">
-            <div className="cta-3d-orb cta-3d-orb-a" aria-hidden="true"></div>
-            <div className="cta-3d-orb cta-3d-orb-b" aria-hidden="true"></div>
-
-            <div className="cta-3d-content">
-              <div className="cta-brand-chip">
-                <img src="/logo-cios.png" alt="CIOs Camera" />
-                <span>ƯU ĐÃI KHẢO SÁT & LẮP ĐẶT HÔM NAY</span>
-              </div>
-              <h2>
-                Sẵn Sàng Nâng Cấp Hệ Thống An Ninh Cho Ngôi Nhà & Doanh Nghiệp Của Bạn?
-              </h2>
-              <p>
-                Miễn phí khảo sát tận nơi tại TP.HCM, tặng kèm gói cấu hình xem từ xa trên điện thoại, bảo hành chính hãng 24 tháng 1 đổi 1.
-              </p>
-              <div className="cta-3d-buttons">
-                <Link href="/contact" className="btn-hero-primary btn-3d-shine">
-                  <i className="fas fa-paper-plane"></i> Nhận Báo Giá Miễn Phí Ngay
-                </Link>
-                <a href="tel:0971024173" className="btn-hero-secondary">
-                  <i className="fas fa-phone-volume"></i> Gọi Hotline: 0971.024.173
-                </a>
-                <AndroidApkLink variant="hero" />
-              </div>
-            </div>
           </div>
         </div>
       </section>
