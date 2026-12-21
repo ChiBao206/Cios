@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { clearWebAuthSession, getWebAuthToken, withAuthHeaders } from '../lib/clientAuth';
+import { clearWebAuthSession, fetchCurrentUser, withAuthHeaders } from '../lib/clientAuth';
 import AdminChatInbox from '../components/AdminChatInbox';
 
 export default function AdminDashboard() {
@@ -114,20 +114,20 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    try {
-      const rawUser = localStorage.getItem('currentUser');
-      const parsedUser = rawUser ? JSON.parse(rawUser) : null;
-      const role = String(parsedUser?.role || '0').toLowerCase();
-      if (!parsedUser || (role !== '1' && role !== 'admin') || !getWebAuthToken()) {
+    let active = true;
+    fetchCurrentUser(true).then((verifiedUser) => {
+      if (!active) return;
+      const role = String(verifiedUser?.role || '0').toLowerCase();
+      if (!verifiedUser || (role !== '1' && role !== 'admin')) {
         alert('Vui lòng đăng nhập tài khoản Quản trị (Admin) để truy cập trang này.');
         window.location.href = '/login';
         return;
       }
-    } catch {
-      window.location.href = '/login';
-      return;
-    }
-    fetchAllData();
+      fetchAllData();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const fetchAllData = async () => {

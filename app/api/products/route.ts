@@ -3,7 +3,8 @@ import connectDB from '../../../lib/mongodb';
 import Product from '../../../models/Product';
 import db from '../../../db.json';
 import mongoose from 'mongoose';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,7 +111,7 @@ export async function GET(request: Request) {
 // THÊM SẢN PHẨM MỚI (Dùng cho nút Thêm Mới)
 export async function POST(request: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(request))) {
+    if (!isAdminSession(await getVerifiedSession(request))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền thêm sản phẩm" }, { status: 403 });
     }
     await connectDB();
@@ -125,7 +126,7 @@ export async function POST(request: Request) {
 // CẬP NHẬT SẢN PHẨM (Dùng cho nút Sửa & trừ tồn kho khi mua hàng)
 export async function PUT(request: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(request))) {
+    if (!isAdminSession(await getVerifiedSession(request))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền sửa sản phẩm" }, { status: 403 });
     }
     const url = new URL(request.url);
@@ -177,7 +178,7 @@ export async function PUT(request: Request) {
 // XÓA SẢN PHẨM KHỎI MONGODB (Hỗ trợ cả ObjectId và id số)
 export async function DELETE(request: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(request))) {
+    if (!isAdminSession(await getVerifiedSession(request))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền xóa sản phẩm" }, { status: 403 });
     }
     const url = new URL(request.url);

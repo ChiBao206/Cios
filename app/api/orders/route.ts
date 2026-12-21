@@ -6,7 +6,8 @@ import User from '../../../models/User';
 import Product from '../../../models/Product';
 import Voucher from '../../../models/Voucher';
 import { sendEmail } from '../../../lib/sendEmail';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,7 +49,7 @@ export async function GET(req: Request) {
       return NextResponse.json(safeSummary);
     }
 
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     if (!session) {
       return NextResponse.json({ message: 'Vui lòng đăng nhập để xem đơn hàng.' }, { status: 401 });
     }
@@ -72,7 +73,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     await connectDB();
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     const body = await req.json();
 
     if (session?.userId) {
@@ -176,7 +177,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     if (!session) {
       return NextResponse.json({ message: 'Vui lòng đăng nhập lại.' }, { status: 401 });
     }
@@ -214,7 +215,7 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     if (!isAdminSession(session)) {
       return NextResponse.json({ message: 'Chỉ Admin mới có quyền xóa đơn hàng.' }, { status: 403 });
     }

@@ -10,6 +10,8 @@ export interface SessionPayload {
   email?: string;
   phone?: string;
   role: string;
+  tv?: number;
+  jti?: string;
   exp: number;
 }
 
@@ -100,7 +102,7 @@ function verifyTokenPayload<T extends { exp?: number }>(token: string | undefine
   }
 }
 
-/** Issue a signed 30-day session token for a user object. */
+/** Issue a signed 30-day session token with unique jti and tokenVersion for instant revocation. */
 export function createSessionToken(
   user: {
     _id?: unknown;
@@ -109,6 +111,7 @@ export function createSessionToken(
     email?: string;
     phone?: string;
     role?: string;
+    tokenVersion?: number;
   },
   secret = getAuthSecret()
 ): string {
@@ -118,6 +121,8 @@ export function createSessionToken(
     email: user.email ? String(user.email) : undefined,
     phone: user.phone ? String(user.phone) : undefined,
     role: String(user.role || '0'),
+    tv: Number(user.tokenVersion || 0),
+    jti: crypto.randomBytes(16).toString('hex'),
     exp: Date.now() + SESSION_TTL_MS,
   };
   return signTokenPayload(payload, secret);
@@ -167,12 +172,32 @@ export function isAdminSession(session: SessionPayload | null | undefined): bool
   return role === '1' || role === 'admin';
 }
 
-/** Remove password hash before returning a user record in JSON responses. */
+/** Remove sensitive internal auth fields before returning a user record in JSON responses. */
 export function sanitizeUser<T extends Record<string, unknown>>(user: T): Omit<T, 'password'> {
   if (!user || typeof user !== 'object') return user;
   const copy = { ...user } as Record<string, unknown>;
   delete copy.password;
+  delete copy.tokenVersion;
+  delete copy.__v;
   return copy as Omit<T, 'password'>;
+}
+
+/** Return true when the request comes from the React Native mobile client (needs Bearer token). */
+export function isMobileClientRequest(req: Request, body?: Record<string, unknown>): boolean {
+  const platformHeader = (req.headers.get('x-client-platform') || '').trim().toLowerCase();
+  if (platformHeader === 'mobile' || platformHeader === 'ios' || platformHeader === 'android') {
+    return true;
+  }
+  if (body && String(body.client || '').toLowerCase() === 'mobile') {
+    return true;
+  }
+  try {
+    const url = new URL(req.url);
+    if (url.searchParams.get('client') === 'mobile') return true;
+  } catch {
+    // ignore invalid url
+  }
+  return false;
 }
 
 /** Create short-lived signed challenge token storing hashed OTP (never returns plaintext OTP). */

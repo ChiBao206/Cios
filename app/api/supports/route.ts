@@ -2,7 +2,8 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectDB from '../../../lib/mongodb';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 const SupportSchema = new mongoose.Schema({
   customer: String,
@@ -16,7 +17,7 @@ const Support = mongoose.models.Support || mongoose.model('Support', SupportSche
 
 export async function GET(req: Request) {
   try {
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     if (!session) {
       return NextResponse.json({ message: 'Vui lòng đăng nhập để xem hỗ trợ' }, { status: 401 });
     }
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     if (!isAdminSession(session)) {
       return NextResponse.json({ message: 'Chỉ Admin mới có quyền trả lời hỗ trợ' }, { status: 403 });
     }

@@ -27,13 +27,15 @@ test('scrypt password hashing & legacy compatibility', () => {
 test('HMAC session token sign, verify, and tamper detection', () => {
   const secret = 'unit-test-secret';
   const token = createSessionToken(
-    { _id: 'u_001', username: 'chibao', phone: '0971024173', role: '1' },
+    { _id: 'u_001', username: 'chibao', phone: '0971024173', role: '1', tokenVersion: 3 },
     secret
   );
   const parsed = verifySessionToken(token, secret);
   assert.ok(parsed);
   assert.equal(parsed.userId, 'u_001');
   assert.equal(parsed.username, 'chibao');
+  assert.equal(parsed.tv, 3);
+  assert.ok(typeof parsed.jti === 'string' && parsed.jti.length >= 16);
   assert.equal(isAdminSession(parsed), true);
 
   // Tampering fails verification
@@ -58,10 +60,12 @@ test('OTP challenge creation & strict verification', () => {
   assert.equal(verifyOtpChallenge(challenge, 'other@example.com', '654321', secret), null);
 });
 
-test('sanitizeUser strips password without mutating original', () => {
-  const raw = { _id: '1', username: 'bao', password: 'secret', role: '0' };
+test('sanitizeUser strips password and internal auth fields without mutating original', () => {
+  const raw = { _id: '1', username: 'bao', password: 'secret', tokenVersion: 2, __v: 0, role: '0' };
   const safe = sanitizeUser(raw);
   assert.equal('password' in safe, false);
+  assert.equal('tokenVersion' in safe, false);
+  assert.equal('__v' in safe, false);
   assert.equal(safe.username, 'bao');
   assert.equal(raw.password, 'secret');
 });

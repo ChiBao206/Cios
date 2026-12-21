@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import connectDB from '../../../lib/mongodb';
 import Voucher from '../../../models/Voucher';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền tạo mã giảm giá" }, { status: 403 });
     }
     await connectDB();
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền sửa mã giảm giá" }, { status: 403 });
     }
     await connectDB();
@@ -66,7 +67,7 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền xóa mã giảm giá" }, { status: 403 });
     }
     await connectDB();

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { withAuthHeaders } from '../lib/clientAuth';
+import { fetchCurrentUser, getCachedWebUser, withAuthHeaders } from '../lib/clientAuth';
 
 interface ChatProductCard {
   id: string;
@@ -54,20 +54,14 @@ function getOrCreateGuestKey(): string {
 }
 
 function readCurrentWebUser(): { id?: string; username?: string; phone?: string; email?: string } | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem('currentUser');
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { _id?: string; id?: string; username?: string; phone?: string; email?: string };
-    return {
-      id: parsed._id || parsed.id,
-      username: parsed.username,
-      phone: parsed.phone,
-      email: parsed.email,
-    };
-  } catch {
-    return null;
-  }
+  const cached = getCachedWebUser();
+  if (!cached) return null;
+  return {
+    id: cached._id || cached.id,
+    username: cached.username,
+    phone: cached.phone,
+    email: cached.email,
+  };
 }
 
 export default function ShopChatWidget() {
@@ -83,8 +77,13 @@ export default function ShopChatWidget() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const u = readCurrentWebUser();
-    setSessionKey(u?.id ? `user:${u.id}` : getOrCreateGuestKey());
+    let active = true;
+    fetchCurrentUser().then((u) => {
+      if (!active) return;
+      const uid = u?._id || u?.id;
+      setSessionKey(uid ? `user:${uid}` : getOrCreateGuestKey());
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {

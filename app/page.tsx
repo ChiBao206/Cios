@@ -12,18 +12,17 @@ import HomeHero3D from "@/app/components/HomeHero3D";
 import HomeShowcaseSections from "@/app/components/HomeShowcaseSections";
 import ProductCard3D from "@/app/components/ProductCard3D";
 import { resolveCutoutImage } from "./lib/cutoutImage";
-import { clearWebAuthSession, withAuthHeaders } from "./lib/clientAuth";
-import db from "../db.json";
+import { clearWebAuthSession, fetchCurrentUser, withAuthHeaders } from "./lib/clientAuth";
 
 export default function Home() {
   const router = useRouter(); 
   const { addToCart, totalItems } = useCart();
   
-  // 1. STATE LƯU DỮ LIỆU
+  // 1. STATE LƯU DỮ LIỆU (Nạp hoàn toàn từ Backend API — không nhúng db.json vào Frontend)
   const [user, setUser] = useState<any>(null);
-  const [products, setProducts] = useState<any[]>(db.products || []);
-  const [categories, setCategories] = useState<any[]>(db.categories || []);
-  const [isLoading, setIsLoading] = useState(false);
+  const [products, setProducts] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   
   // POPUP & SALE ĐỘNG TỪ ADMIN
   const [showSalePopup, setShowSalePopup] = useState(false);
@@ -100,13 +99,13 @@ export default function Home() {
       _id: "ord_2",
       customer_name: "Chị Hạnh (Hà Nội)",
       status: "Đang giao",
-      items: [{ name: "Camera Wifi Kbone H21P", image: "/uploads/96.jpg" }]
+      items: [{ name: "Camera Wifi Kbone H21P", image: "/uploads/28.jpg" }]
     },
     {
       _id: "ord_3",
       customer_name: "Anh Tuấn (Bình Dương)",
       status: "Đã xác nhận",
-      items: [{ name: "Camera Wifi Imou Ranger 2 (A22EP)", image: "/uploads/92.jpg" }]
+      items: [{ name: "Camera Wifi Imou Ranger 2 (A22EP)", image: "/uploads/32.jpg" }]
     }
   ]);
 
@@ -232,61 +231,81 @@ export default function Home() {
     }
   };
 
-  // 2. TỰ ĐỘNG GỌI API ĐỒNG BỘ DỮ LIỆU
+  // 2. TỰ ĐỘNG GỌI API ĐỒNG BỘ DỮ LIỆU & XÁC THỰC PHIÊN TỪ BACKEND (/api/auth/me)
   useEffect(() => {
-    const loggedInUser = localStorage.getItem("currentUser");
-    
-    let currentUsername = "";
-    if (loggedInUser) {
-      const parsedUser = JSON.parse(loggedInUser);
-      setUser(parsedUser);
-      currentUsername = parsedUser.username;
-      
-      const localSavedVouchers = localStorage.getItem(`camera_bn_my_vouchers_${currentUsername}`);
-      if(localSavedVouchers) setSavedVouchers(JSON.parse(localSavedVouchers));
+    let active = true;
 
-      const localUsedVouchers = localStorage.getItem(`camera_bn_used_vouchers_${currentUsername}`);
-      if(localUsedVouchers) setUsedVouchers(JSON.parse(localUsedVouchers));
-    }
-
-    const userFavKey = currentUsername ? `camera_bn_favs_${currentUsername}` : 'camera_bn_favs';
-    const localFavs = localStorage.getItem(userFavKey) || localStorage.getItem('camera_bn_favs');
-    if (localFavs) {
-      try {
-        const parsedFavs = JSON.parse(localFavs);
-        if (Array.isArray(parsedFavs)) {
-          setFavorites(parsedFavs);
-          setFavIds(parsedFavs.map((f: any) => String(f._id || f.id)));
+    // Phục hồi nhanh danh mục công khai (chỉ sản phẩm & danh mục, KHÔNG có dữ liệu người dùng)
+    try {
+      const cachedProds = sessionStorage.getItem('cios_public_products');
+      const cachedCats = sessionStorage.getItem('cios_public_categories');
+      if (cachedProds) {
+        const p = JSON.parse(cachedProds);
+        if (Array.isArray(p) && p.length > 0) {
+          setProducts(p);
+          setIsLoading(false);
         }
-      } catch (e) {}
-    }
+      }
+      if (cachedCats) {
+        const c = JSON.parse(cachedCats);
+        if (Array.isArray(c) && c.length > 0) setCategories(c);
+      }
+    } catch {}
 
-    if (currentUsername) {
-      fetch(`/api/favorites?username=${encodeURIComponent(currentUsername)}&t=${Date.now()}`, withAuthHeaders())
-        .then(res => res.json())
-        .then(data => {
-          if (data && Array.isArray(data.favorites)) {
-            if (data.favorites.length > 0) {
-              setFavorites(data.favorites);
-              setFavIds(data.favorites.map((f: any) => String(f._id || f.id)));
-              localStorage.setItem(userFavKey, JSON.stringify(data.favorites));
-              localStorage.setItem('camera_bn_favs', JSON.stringify(data.favorites));
-            } else if (localFavs) {
-              try {
-                const parsedFavs = JSON.parse(localFavs);
-                if (Array.isArray(parsedFavs) && parsedFavs.length > 0) {
-                  fetch('/api/favorites', withAuthHeaders({
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username: currentUsername, favorites: parsedFavs })
-                  })).catch(() => {});
-                }
-              } catch (e) {}
-            }
+    fetchCurrentUser().then((parsedUser) => {
+      if (!active) return;
+      let currentUsername = "";
+      if (parsedUser) {
+        setUser(parsedUser);
+        currentUsername = parsedUser.username || "";
+
+        const localSavedVouchers = localStorage.getItem(`camera_bn_my_vouchers_${currentUsername}`);
+        if (localSavedVouchers) setSavedVouchers(JSON.parse(localSavedVouchers));
+
+        const localUsedVouchers = localStorage.getItem(`camera_bn_used_vouchers_${currentUsername}`);
+        if (localUsedVouchers) setUsedVouchers(JSON.parse(localUsedVouchers));
+      }
+
+      const userFavKey = currentUsername ? `camera_bn_favs_${currentUsername}` : 'camera_bn_favs';
+      const localFavs = localStorage.getItem(userFavKey) || localStorage.getItem('camera_bn_favs');
+      if (localFavs) {
+        try {
+          const parsedFavs = JSON.parse(localFavs);
+          if (Array.isArray(parsedFavs)) {
+            setFavorites(parsedFavs);
+            setFavIds(parsedFavs.map((f: any) => String(f._id || f.id)));
           }
-        })
-        .catch(() => {});
-    }
+        } catch (e) {}
+      }
+
+      if (currentUsername) {
+        fetch(`/api/favorites?username=${encodeURIComponent(currentUsername)}&t=${Date.now()}`, withAuthHeaders())
+          .then(res => (res.ok ? res.json() : null))
+          .then(data => {
+            if (!active) return;
+            if (data && Array.isArray(data.favorites)) {
+              if (data.favorites.length > 0) {
+                setFavorites(data.favorites);
+                setFavIds(data.favorites.map((f: any) => String(f._id || f.id)));
+                localStorage.setItem(userFavKey, JSON.stringify(data.favorites));
+                localStorage.setItem('camera_bn_favs', JSON.stringify(data.favorites));
+              } else if (localFavs) {
+                try {
+                  const parsedFavs = JSON.parse(localFavs);
+                  if (Array.isArray(parsedFavs) && parsedFavs.length > 0) {
+                    fetch('/api/favorites', withAuthHeaders({
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ username: currentUsername, favorites: parsedFavs })
+                    })).catch(() => {});
+                  }
+                } catch (e) {}
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    });
 
     const fetchRealData = async () => {
       try {
@@ -297,6 +316,8 @@ export default function Home() {
           fetch(`/api/vouchers`).catch(() => null),
           fetch(`/api/orders?summary=recent`).catch(() => null)
         ]);
+
+        if (!active) return;
 
         if (ordRes && ordRes.ok) {
           const oData = await ordRes.json();
@@ -312,6 +333,7 @@ export default function Home() {
           const pData = await prodRes.json();
           if (Array.isArray(pData) && pData.length > 0) {
             setProducts(pData);
+            try { sessionStorage.setItem('cios_public_products', JSON.stringify(pData)); } catch {}
           }
         }
 
@@ -319,6 +341,7 @@ export default function Home() {
           const cData = await catRes.json();
           if (Array.isArray(cData) && cData.length > 0) {
             setCategories(cData);
+            try { sessionStorage.setItem('cios_public_categories', JSON.stringify(cData)); } catch {}
           }
         }
         
@@ -352,10 +375,13 @@ export default function Home() {
 
       } catch (error) {
         console.error("Lỗi tải dữ liệu", error);
+      } finally {
+        if (active) setIsLoading(false);
       }
     };
 
     fetchRealData();
+    return () => { active = false; };
   }, []);
 
   const handleSaveVoucher = (code: string) => {

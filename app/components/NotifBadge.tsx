@@ -1,15 +1,14 @@
 "use client";
 import { useState, useEffect } from 'react';
-import { withAuthHeaders } from '../lib/clientAuth';
+import { fetchCurrentUser, withAuthHeaders } from '../lib/clientAuth';
 
 export default function NotifBadge() {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const checkUnread = async () => {
-      const loggedInUser = localStorage.getItem('currentUser');
-      if (!loggedInUser) return;
-      const user = JSON.parse(loggedInUser);
+      const user = await fetchCurrentUser();
+      if (!user) return;
 
       try {
         const [orderRes, supportRes] = await Promise.all([

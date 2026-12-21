@@ -7,6 +7,7 @@ import {
   createSessionToken,
   hashPassword,
   isHashedPassword,
+  isMobileClientRequest,
   sanitizeUser,
   verifyPassword,
 } from '../../../../lib/auth';
@@ -27,9 +28,16 @@ export async function POST(req: Request) {
     }
 
     await connectDB();
-    let totalUsers = await User.countDocuments();
+    const totalUsers = await User.countDocuments();
     if (totalUsers === 0 && Array.isArray(db.users) && db.users.length > 0) {
-      await User.insertMany(db.users).catch(() => {});
+      const hashedUsers = db.users.map((u: Record<string, unknown>) => ({
+        ...u,
+        password:
+          typeof u.password === 'string' && !isHashedPassword(u.password)
+            ? hashPassword(u.password)
+            : u.password,
+      }));
+      await User.insertMany(hashedUsers).catch(() => {});
     }
 
     const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -56,9 +64,10 @@ export async function POST(req: Request) {
     const userObj = matched.toObject();
     const token = createSessionToken(userObj);
     const safeUser = sanitizeUser(userObj);
+    const isMobile = isMobileClientRequest(req, body);
 
     const res = NextResponse.json(
-      { user: safeUser, token },
+      isMobile ? { user: safeUser, token } : { user: safeUser },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
     res.cookies.set(SESSION_COOKIE_NAME, token, {

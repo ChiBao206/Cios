@@ -2,7 +2,8 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import connectDB from '../../../lib/mongodb';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 const ProjectSchema = new mongoose.Schema({
   title: { type: String, required: true },
@@ -93,7 +94,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền thêm dự án" }, { status: 403 });
     }
     await connectDB();
@@ -107,7 +108,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền sửa dự án" }, { status: 403 });
     }
     const url = new URL(req.url);
@@ -126,7 +127,7 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền xóa dự án" }, { status: 403 });
     }
     const url = new URL(req.url);

@@ -9,7 +9,7 @@ import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import FloatingActions from '@/app/components/FloatingActions';
 import { resolveCutoutImage } from '@/app/lib/cutoutImage';
-import { withAuthHeaders } from '../lib/clientAuth';
+import { clearWebAuthSession, fetchCurrentUser, withAuthHeaders } from '../lib/clientAuth';
 
 export default function CartPage() {
   const router = useRouter();
@@ -72,68 +72,69 @@ export default function CartPage() {
   // STATE MỚI: Danh sách các mã khách đã dùng rồi
   const [usedVouchersList, setUsedVouchersList] = useState<string[]>([]);
 
-  // Lấy dữ liệu settings, tỉnh thành và các VOUCHER KHÁCH ĐÃ LƯU TỪ DB
+  // Lấy dữ liệu settings, tỉnh thành và xác thực phiên trực tiếp từ Backend (/api/auth/me)
   useEffect(() => {
-    const loggedInUser = localStorage.getItem('currentUser');
-    
-    if (!loggedInUser) {
-      alert("Vui lòng đăng nhập tài khoản để vào giỏ hàng!");
-      window.location.href = '/login';
-      return;
-    }
-
-    const parsedUser = JSON.parse(loggedInUser);
-    setUser(parsedUser);
-    setName(parsedUser.username || '');
-    setPhone(parsedUser.phone || '');
-    setIsLoadingAuth(false);
-    if (refreshCart) refreshCart();
-
-    // Fetch API Tỉnh thành
-    fetch('https://provinces.open-api.vn/api/?depth=1')
-      .then(res => res.json())
-      .then(data => setProvinces(data))
-      .catch(err => console.error("Lỗi tải tỉnh thành: ", err));
-
-    const loadData = async () => {
-      try {
-        const timestamp = new Date().getTime();
-        const [setRes, vouRes] = await Promise.all([
-          fetch(`/api/settings?t=${timestamp}`).catch(() => null),
-          fetch(`/api/vouchers?t=${timestamp}`).catch(() => null)
-        ]);
-
-        if (setRes && setRes.ok) {
-          const sData = await setRes.json();
-          if(sData) setSystemSettings(sData);
-        }
-
-        // Lấy danh sách ĐÃ SỬ DỤNG của riêng khách hàng này
-        const localUsed = localStorage.getItem(`camera_bn_used_vouchers_${parsedUser.username}`);
-        if (localUsed) setUsedVouchersList(JSON.parse(localUsed));
-
-        // Lấy danh sách ĐÃ LƯU VÍ
-        const localSaved = localStorage.getItem(`camera_bn_my_vouchers_${parsedUser.username}`);
-        let mySavedCodes: string[] = [];
-        if (localSaved) mySavedCodes = JSON.parse(localSaved);
-
-        if (vouRes && vouRes.ok) {
-          const vData = await vouRes.json();
-          const validSavedVouchers = vData.filter((v: any) => 
-            mySavedCodes.includes(v.code) && 
-            v.isActive && 
-            v.usedCount < v.maxUsage && 
-            new Date(v.expireDate) >= new Date()
-          );
-          setSavedVouchersList(validSavedVouchers);
-        }
-
-      } catch (error) {
-        console.log(error);
+    let active = true;
+    fetchCurrentUser(true).then((parsedUser) => {
+      if (!active) return;
+      if (!parsedUser) {
+        alert("Vui lòng đăng nhập tài khoản để vào giỏ hàng!");
+        window.location.href = '/login';
+        return;
       }
-    };
 
-    loadData();
+      setUser(parsedUser);
+      setName(parsedUser.username || '');
+      setPhone(parsedUser.phone || '');
+      setIsLoadingAuth(false);
+      if (refreshCart) refreshCart();
+
+      fetch('https://provinces.open-api.vn/api/?depth=1')
+        .then(res => res.json())
+        .then(data => { if (active) setProvinces(data); })
+        .catch(err => console.error("Lỗi tải tỉnh thành: ", err));
+
+      const loadData = async () => {
+        try {
+          const timestamp = new Date().getTime();
+          const [setRes, vouRes] = await Promise.all([
+            fetch(`/api/settings?t=${timestamp}`).catch(() => null),
+            fetch(`/api/vouchers?t=${timestamp}`).catch(() => null)
+          ]);
+
+          if (setRes && setRes.ok) {
+            const sData = await setRes.json();
+            if (active && sData) setSystemSettings(sData);
+          }
+
+          const localUsed = localStorage.getItem(`camera_bn_used_vouchers_${parsedUser.username}`);
+          if (active && localUsed) setUsedVouchersList(JSON.parse(localUsed));
+
+          const localSaved = localStorage.getItem(`camera_bn_my_vouchers_${parsedUser.username}`);
+          let mySavedCodes: string[] = [];
+          if (localSaved) mySavedCodes = JSON.parse(localSaved);
+
+          if (vouRes && vouRes.ok) {
+            const vData = await vouRes.json();
+            if (active && Array.isArray(vData)) {
+              const validSavedVouchers = vData.filter((v: any) => 
+                mySavedCodes.includes(v.code) && 
+                v.isActive && 
+                v.usedCount < v.maxUsage && 
+                new Date(v.expireDate) >= new Date()
+              );
+              setSavedVouchersList(validSavedVouchers);
+            }
+          }
+        } catch (error) {
+          console.log(error);
+        }
+      };
+
+      loadData();
+    });
+
+    return () => { active = false; };
   }, []);
 
   // ==========================================
@@ -230,9 +231,9 @@ export default function CartPage() {
 
   const finalTotal = Math.max(0, totalAmount - totalDiscount) + shippingFee;
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     clearCart(); 
-    localStorage.removeItem('currentUser'); 
+    await clearWebAuthSession();
     window.location.href = '/'; 
   };
 

@@ -6,7 +6,7 @@ import { Bell, Lock } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import FloatingActions from "../components/FloatingActions";
-import { clearWebAuthSession, withAuthHeaders } from "../lib/clientAuth";
+import { clearWebAuthSession, fetchCurrentUser, withAuthHeaders } from "../lib/clientAuth";
 
 export default function NotificationsPage() {
   const [user, setUser] = useState<any>(null);
@@ -14,15 +14,18 @@ export default function NotificationsPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const loggedInUser = localStorage.getItem("currentUser");
-    if (loggedInUser) {
-      const parsedUser = JSON.parse(loggedInUser);
-      setUser(parsedUser);
-      fetchNotifications(parsedUser.phone, parsedUser.username);
-      localStorage.setItem("lastReadNotifs", Date.now().toString());
-    } else {
-      setIsLoading(false);
-    }
+    let active = true;
+    fetchCurrentUser().then((parsedUser) => {
+      if (!active) return;
+      if (parsedUser) {
+        setUser(parsedUser);
+        fetchNotifications(parsedUser.phone || "", parsedUser.username || "");
+        localStorage.setItem("lastReadNotifs", Date.now().toString());
+      } else {
+        setIsLoading(false);
+      }
+    });
+    return () => { active = false; };
   }, []);
 
   const handleLogout = async () => {

@@ -6,7 +6,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, MapPin, Play } from "lucide-re
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 import FloatingActions from "@/app/components/FloatingActions";
-import { clearWebAuthSession } from "@/app/lib/clientAuth";
+import { clearWebAuthSession, fetchCurrentUser } from "@/app/lib/clientAuth";
 
 const ProjectSlider = ({ images }: { images: string[] }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -75,18 +75,21 @@ export default function ProjectsPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const loggedInUser = localStorage.getItem("currentUser");
-    if (loggedInUser) {
-      setUser(JSON.parse(loggedInUser));
-    }
+    let active = true;
+    fetchCurrentUser().then((parsedUser) => {
+      if (active && parsedUser) setUser(parsedUser);
+    });
 
     fetch(`/api/projects?t=${Date.now()}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
+        if (!active) return;
         setProjectsData(Array.isArray(data) ? data : []);
         setIsLoading(false);
       })
-      .catch(() => setIsLoading(false));
+      .catch(() => { if (active) setIsLoading(false); });
+
+    return () => { active = false; };
   }, []);
 
   const handleLogout = async () => {

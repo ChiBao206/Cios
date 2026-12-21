@@ -10,8 +10,7 @@ import Footer from '@/app/components/Footer';
 import FloatingActions from '@/app/components/FloatingActions';
 import ProductDetailShowroom from '@/app/components/ProductDetailShowroom';
 import { resolveCutoutImage } from '@/app/lib/cutoutImage';
-import { clearWebAuthSession, withAuthHeaders } from '../../lib/clientAuth';
-import db from '@/db.json';
+import { clearWebAuthSession, fetchCurrentUser, withAuthHeaders } from '../../lib/clientAuth';
 
 // Helper xác định chính xác danh mục và loại sản phẩm
 function getProductType(product: any): 'switch' | 'router' | 'dvr' | 'camera_outdoor' | 'camera_indoor' | 'camera' | 'accessory' {
@@ -453,17 +452,7 @@ function getProductImages(product: any, type: string): string[] {
   const id = String(product?._id || product?.id || '');
   const catId = String(product?.category_id || '');
 
-  // 1. ƯU TIÊN 1: Tìm cấu hình ảnh chuẩn xác 100% từ db.json
-  const matchedDb = (db.products || []).find((p: any) => 
-    String(p.id) === id || 
-    String((p as any)._id) === id || 
-    (product?.name && String(p.name).trim().toLowerCase() === String(product.name).trim().toLowerCase())
-  );
-  if (matchedDb && matchedDb.images && Array.isArray(matchedDb.images) && matchedDb.images.length > 1) {
-    return matchedDb.images;
-  }
-
-  // 2. ƯU TIÊN 2: Mảng images từ sản phẩm (loại trừ trường hợp dữ liệu cũ bị dính ảnh Imou sai)
+  // 1. ƯU TIÊN 1: Mảng images từ sản phẩm trả về bởi Backend API (loại trừ ảnh Imou sai cũ)
   if (product?.images && Array.isArray(product.images) && product.images.length > 1) {
     const isImouModel = name.includes('imou') || name.includes('ranger') || id === '92';
     const hasImouLeak = product.images.some((img: string) => img.includes('p_92_angle_') || img.includes('imou_ranger2'));
@@ -907,17 +896,13 @@ export default function ProductDetail() {
   const [consultForm, setConsultForm] = useState({ name: '', phone: '', address: '', note: '' });
   const [consultSending, setConsultSending] = useState(false);
   
-  // STATE LẤY DỮ LIỆU NHANH
+  // STATE LẤY DỮ LIỆU TỪ BACKEND API (KHÔNG NHÚNG db.json VÀO FRONTEND)
   const [user, setUser] = useState<any>(null);
-  const paramId = String(params?.id || '');
-  const initialProduct = (db.products || []).find((p: any) => 
-    String(p.id) === paramId || String((p as any)._id) === paramId
-  ) || null;
-
-  const [product, setProduct] = useState<any>(initialProduct);
+  const [product, setProduct] = useState<any>(null);
+  const [categories, setCategories] = useState<any[]>([]);
   const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]); 
-  const [isLoading, setIsLoading] = useState(!initialProduct);
+  const [isLoading, setIsLoading] = useState(true);
 
   // State cho Form Đánh giá mới
   const [showReviewForm, setShowReviewForm] = useState(false);
@@ -953,10 +938,11 @@ export default function ProductDetail() {
   );
 
   useEffect(() => {
-    const loggedInUser = localStorage.getItem('currentUser');
-    if (loggedInUser) {
-      try {
-        const parsed = JSON.parse(loggedInUser);
+    let active = true;
+
+    fetchCurrentUser().then((parsed) => {
+      if (!active) return;
+      if (parsed) {
         setUser(parsed);
         const userKey = parsed.username ? `camera_bn_favs_${parsed.username}` : 'camera_bn_favs';
         const localFavs = localStorage.getItem(userKey) || localStorage.getItem('camera_bn_favs');
@@ -965,8 +951,9 @@ export default function ProductDetail() {
         }
         if (parsed.username) {
           fetch(`/api/favorites?username=${encodeURIComponent(parsed.username)}&t=${Date.now()}`, withAuthHeaders())
-            .then(res => res.json())
+            .then(res => (res.ok ? res.json() : null))
             .then(data => {
+              if (!active) return;
               if (data && Array.isArray(data.favorites)) {
                 setFavorites(data.favorites);
                 localStorage.setItem(userKey, JSON.stringify(data.favorites));
@@ -975,105 +962,107 @@ export default function ProductDetail() {
             })
             .catch(() => {});
         }
-      } catch (e) {}
-    } else {
-      const localFavs = localStorage.getItem('camera_bn_favs');
-      if (localFavs) {
-        try { setFavorites(JSON.parse(localFavs)); } catch(e) {}
+      } else {
+        const localFavs = localStorage.getItem('camera_bn_favs');
+        if (localFavs) {
+          try { setFavorites(JSON.parse(localFavs)); } catch(e) {}
+        }
       }
-    }
+    });
 
     if (!params?.id) return;
     const currentId = String(params.id);
 
-    // 1. Luôn cuộn lên đầu trang khi mở/chuyển sản phẩm
     window.scrollTo({ top: 0, behavior: 'instant' });
-
-    // 2. Reset góc ảnh về ảnh chính đầu tiên
     setActiveImageIndex(0);
 
-    // 3. FIX LỖI SẢN PHẨM CŨ: Lập tức đồng bộ lại sản phẩm đúng với URL hiện tại
-    const freshInitial = (db.products || []).find((p: any) => 
-      String(p.id) === currentId || String((p as any)._id) === currentId
-    ) || null;
-
-    setProduct(freshInitial);
-    if (!freshInitial) {
-      setIsLoading(true);
-    } else {
-      setIsLoading(false);
-    }
-
-    // 4. Thử lấy nhanh từ bộ nhớ session (nếu có cache của chính ID này)
+    let matchedCached: any = null;
     try {
       const cached = sessionStorage.getItem(`prod_${currentId}`);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && (String(parsed.id) === currentId || String(parsed._id) === currentId)) {
-          setProduct(parsed);
-          setIsLoading(false);
+          matchedCached = parsed;
+        }
+      }
+      if (!matchedCached) {
+        const allProdsRaw = sessionStorage.getItem('cios_public_products');
+        if (allProdsRaw) {
+          const allProds = JSON.parse(allProdsRaw);
+          if (Array.isArray(allProds)) {
+            matchedCached = allProds.find(
+              (p: any) => String(p.id) === currentId || String(p._id) === currentId
+            ) || null;
+          }
         }
       }
     } catch (e) {}
 
-    // 5. Fetch thông tin sản phẩm cụ thể từ API (MongoDB Cloud)
+    if (matchedCached) {
+      setProduct(matchedCached);
+      setIsLoading(false);
+    } else {
+      setProduct(null);
+      setIsLoading(true);
+    }
+
+    try {
+      const cachedCatsRaw = sessionStorage.getItem('cios_public_categories');
+      if (cachedCatsRaw) {
+        const cachedCats = JSON.parse(cachedCatsRaw);
+        if (Array.isArray(cachedCats) && cachedCats.length > 0) setCategories(cachedCats);
+      }
+    } catch {}
+    fetch('/api/categories')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cData) => {
+        if (active && Array.isArray(cData)) {
+          setCategories(cData);
+          try { sessionStorage.setItem('cios_public_categories', JSON.stringify(cData)); } catch {}
+        }
+      })
+      .catch(() => {});
+
     fetch(`/api/products?id=${encodeURIComponent(currentId)}`)
       .then(res => res.ok ? res.json() : null)
       .then(pData => {
+        if (!active) return;
         if (pData) {
           setProduct(pData);
           setIsLoading(false);
           try { sessionStorage.setItem(`prod_${currentId}`, JSON.stringify(pData)); } catch(e) {}
 
-          // Nạp các sản phẩm liên quan cùng danh mục
           if (pData.category_id) {
             fetch(`/api/products?category_id=${pData.category_id}`)
               .then(r => r.ok ? r.json() : [])
               .then(relData => {
-                if (Array.isArray(relData)) {
+                if (active && Array.isArray(relData)) {
                   setRelatedProducts(relData.filter((rp: any) => String(rp._id || rp.id) !== currentId).slice(0, 4));
                 }
               })
               .catch(() => {});
           }
-        } else if (!product) {
+        } else if (!matchedCached) {
           setIsLoading(false);
         }
       })
       .catch(() => {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       });
 
-    // 3. Fetch reviews song song chỉ cho sản phẩm này
     fetch(`/api/reviews?product_id=${encodeURIComponent(currentId)}`)
       .then(res => res.ok ? res.json() : [])
       .then(rData => {
-        let fetchedReviews: any[] = Array.isArray(rData) ? rData : [];
-        if (db.reviews && Array.isArray(db.reviews)) {
-          const dbrs = db.reviews.filter((dbr: any) => String(dbr.product_id) === currentId);
-          for (const dbr of dbrs) {
-            const exists = fetchedReviews.some((cr: any) => 
-              String(cr._id || cr.id) === String(dbr.id) ||
-              (cr.comment === dbr.comment && Number(cr.rating) === Number(dbr.rating))
-            );
-            if (!exists) {
-              fetchedReviews.push({
-                ...dbr,
-                customer_name: dbr.user_id === '11' ? 'bao' : (dbr.user_id === '1' ? 'ADMIN' : 'Khách hàng'),
-                createdAt: dbr.created_at
-              });
-            }
-          }
+        if (active) {
+          setReviews(Array.isArray(rData) ? rData : []);
         }
-        setReviews(fetchedReviews);
       })
       .catch(() => {});
 
-    // 4. Fetch settings khuyến mãi
     fetch('/api/settings')
       .then(res => res.ok ? res.json() : null)
       .then(sData => {
-        if (sData) {
+        if (active && sData) {
           const discount = Number(sData.saleDiscount) || 0;
           setSaleDiscount(discount);
           const currentDay = new Date().getDate();
@@ -1084,6 +1073,8 @@ export default function ProductDetail() {
         }
       })
       .catch(() => {});
+
+    return () => { active = false; };
   }, [params?.id]);
 
   const handleLogout = async () => {
@@ -1260,7 +1251,7 @@ export default function ProductDetail() {
   const specs = getProductSpecs(product, productType, productBrand);
   const extraDesc = getProductExtraDesc(product, productType);
   const giftLines = getProductGiftList(product, productType);
-  const categoryObj = db.categories?.find((c: any) => String(c.id) === String(product?.category_id));
+  const categoryObj = categories.find((c: any) => String(c.id) === String(product?.category_id));
   const categoryName = categoryObj?.name || (
     productType === 'switch' ? 'Switch Mạng' :
     productType === 'router' ? 'Router Wi-Fi' :

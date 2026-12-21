@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { withAuthHeaders } from '../lib/clientAuth';
+import { fetchCurrentUser, withAuthHeaders } from '../lib/clientAuth';
 
 const CartContext = createContext<any>(null);
 
@@ -14,11 +14,14 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   // HÀM ĐỒNG BỘ GIỎ HÀNG TỪ MONGODB VỀ THIẾT BỊ HIỆN TẠI
   // ======================================================================
   const refreshCart = useCallback(async () => {
-    const loggedInUser = localStorage.getItem('currentUser');
-    if (!loggedInUser) return;
+    const parsedUser = await fetchCurrentUser();
+    if (!parsedUser) {
+      setUser(null);
+      setCartItems([]);
+      return;
+    }
     
     try {
-      const parsedUser = JSON.parse(loggedInUser);
       setUser(parsedUser);
 
       const res = await fetch(
@@ -64,55 +67,56 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   // 1. TẢI DỮ LIỆU BAN ĐẦU: KIỂM TRA ĐĂNG NHẬP VÀ MÓC ĐÚNG GIỎ HÀNG CỦA TÀI KHOẢN ĐÓ
   // ======================================================================
   useEffect(() => {
-    const loggedInUser = localStorage.getItem('currentUser');
-    
-    if (loggedInUser) {
-      const parsedUser = JSON.parse(loggedInUser);
-      setUser(parsedUser);
-      
-      // Lấy giỏ hàng từ MongoDB
-      fetch(
-        `/api/cart?username=${encodeURIComponent(parsedUser.username)}&t=${new Date().getTime()}`,
-        withAuthHeaders({
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache, no-store' },
-        })
-      )
-        .then(res => res.json())
-        .then(data => {
-           if (data && data.cart && data.cart.length > 0) {
-             setCartItems(data.cart);
-             localStorage.setItem(`camera_bn_cart_${parsedUser.username}`, JSON.stringify(data.cart));
-           } else {
-             // Nếu DB trống, tìm rổ riêng lưu trên máy của tài khoản này
-             const savedCart = localStorage.getItem(`camera_bn_cart_${parsedUser.username}`);
-             if (savedCart) {
-               const localItems = JSON.parse(savedCart);
-               setCartItems(localItems);
-               if (localItems && localItems.length > 0) {
-                 fetch(
-                   '/api/cart',
-                   withAuthHeaders({
-                     method: 'POST',
-                     headers: { 'Content-Type': 'application/json' },
-                     body: JSON.stringify({ username: parsedUser.username, cart: localItems }),
-                   })
-                 ).catch(() => {});
-               }
-             }
-           }
-           setIsLoaded(true);
-        })
-        .catch(() => {
-           const savedCart = localStorage.getItem(`camera_bn_cart_${parsedUser.username}`);
-           if (savedCart) setCartItems(JSON.parse(savedCart));
-           setIsLoaded(true);
-        });
-    } else {
-      setUser(null);
-      setCartItems([]);
-      setIsLoaded(true);
-    }
+    let active = true;
+    fetchCurrentUser().then((parsedUser) => {
+      if (!active) return;
+      if (parsedUser) {
+        setUser(parsedUser);
+        fetch(
+          `/api/cart?username=${encodeURIComponent(parsedUser.username)}&t=${new Date().getTime()}`,
+          withAuthHeaders({
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache, no-store' },
+          })
+        )
+          .then(res => (res.ok ? res.json() : null))
+          .then(data => {
+            if (!active) return;
+            if (data && data.cart && data.cart.length > 0) {
+              setCartItems(data.cart);
+              localStorage.setItem(`camera_bn_cart_${parsedUser.username}`, JSON.stringify(data.cart));
+            } else {
+              const savedCart = localStorage.getItem(`camera_bn_cart_${parsedUser.username}`);
+              if (savedCart) {
+                const localItems = JSON.parse(savedCart);
+                setCartItems(localItems);
+                if (localItems && localItems.length > 0) {
+                  fetch(
+                    '/api/cart',
+                    withAuthHeaders({
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ username: parsedUser.username, cart: localItems }),
+                    })
+                  ).catch(() => {});
+                }
+              }
+            }
+            setIsLoaded(true);
+          })
+          .catch(() => {
+            if (!active) return;
+            const savedCart = localStorage.getItem(`camera_bn_cart_${parsedUser.username}`);
+            if (savedCart) setCartItems(JSON.parse(savedCart));
+            setIsLoaded(true);
+          });
+      } else {
+        setUser(null);
+        setCartItems([]);
+        setIsLoaded(true);
+      }
+    });
+    return () => { active = false; };
   }, []);
 
   // Tự động kiểm tra và đồng bộ khi người dùng quay lại tab/trình duyệt

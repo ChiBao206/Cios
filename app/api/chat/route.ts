@@ -8,7 +8,8 @@ import Setting from '../../../models/Setting';
 import Voucher from '../../../models/Voucher';
 import Order from '../../../models/Order';
 import db from '../../../db.json';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession, type SessionPayload } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 import {
   detectHumanHandoffIntent,
   generateGeminiShopReply,
@@ -28,7 +29,7 @@ function sanitizeSessionKey(raw: string | null | undefined): string {
 
 function resolveCustomerSessionKey(
   requestedKey: string | null | undefined,
-  session: ReturnType<typeof getSessionFromRequest>
+  session: SessionPayload | null
 ): { sessionKey: string; error?: string; status?: number } {
   if (session?.userId) {
     return { sessionKey: `user:${session.userId}` };
@@ -43,7 +44,7 @@ function resolveCustomerSessionKey(
   return { sessionKey: clean.startsWith('guest:') ? clean : `guest:${clean}` };
 }
 
-async function loadShopContext(session: ReturnType<typeof getSessionFromRequest>) {
+async function loadShopContext(session: SessionPayload | null) {
   const [dbProducts, settingDoc, voucherDocs, orderDocs] = await Promise.all([
     Product.find({}).sort({ sold: -1 }).limit(60).lean().catch(() => []),
     Setting.findOne({}).lean().catch(() => null),
@@ -88,7 +89,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const scope = url.searchParams.get('scope');
     const conversationId = url.searchParams.get('conversationId');
-    const session = getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
 
     if (scope === 'admin') {
       if (!isAdminSession(session)) {
@@ -164,7 +165,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     await connectDB();
-    const session = getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     const body = (await request.json().catch(() => ({}))) as {
       action?: 'send' | 'admin_reply';
       sessionKey?: string;
@@ -334,7 +335,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     await connectDB();
-    const session = getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     const body = (await request.json().catch(() => ({}))) as {
       conversationId?: string;
       sessionKey?: string;

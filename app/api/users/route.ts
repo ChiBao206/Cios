@@ -4,16 +4,17 @@ import User from '../../../models/User';
 import { sendEmail } from '../../../lib/sendEmail';
 import db from '../../../db.json';
 import {
-  getSessionFromRequest,
   hashPassword,
   isAdminSession,
+  isHashedPassword,
   sanitizeUser,
 } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  const session = getSessionFromRequest(req);
+  const session = await getVerifiedSession(req);
   if (!session) {
     return NextResponse.json({ message: 'Vui lòng đăng nhập để xem thông tin người dùng.' }, { status: 401 });
   }
@@ -36,7 +37,14 @@ export async function GET(req: Request) {
     if (!data || data.length === 0) {
       if (db.users && db.users.length > 0) {
         try {
-          await User.insertMany(db.users);
+          const hashedSeedUsers = db.users.map((u: Record<string, unknown>) => ({
+            ...u,
+            password:
+              typeof u.password === 'string' && !isHashedPassword(u.password)
+                ? hashPassword(u.password)
+                : u.password,
+          }));
+          await User.insertMany(hashedSeedUsers);
           data = await User.find({}).select('-password').lean();
         } catch {
           return NextResponse.json(db.users.map((u) => sanitizeUser(u as Record<string, unknown>)));
@@ -59,7 +67,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     await connectDB();
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     const body = await req.json();
 
     const username = String(body?.username || '').trim();
@@ -112,7 +120,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     if (!session) {
       return NextResponse.json({ message: 'Vui lòng đăng nhập lại.' }, { status: 401 });
     }
@@ -127,18 +135,21 @@ export async function PUT(req: Request) {
 
     const rawBody = await req.json();
     const updatePatch: Record<string, unknown> = { ...rawBody };
+    delete updatePatch.tokenVersion;
 
     if (!isAdminSession(session)) {
       delete updatePatch.role;
     }
+    const updateOp: Record<string, unknown> = { $set: updatePatch };
     if (typeof updatePatch.password === 'string' && updatePatch.password.length > 0) {
       updatePatch.password = hashPassword(updatePatch.password);
+      updateOp.$inc = { tokenVersion: 1 };
     } else {
       delete updatePatch.password;
     }
 
     await connectDB();
-    const updatedUser = await User.findByIdAndUpdate(id, updatePatch, { new: true }).select('-password').lean();
+    const updatedUser = await User.findByIdAndUpdate(id, updateOp, { new: true }).select('-password').lean();
     if (!updatedUser || Array.isArray(updatedUser)) {
       return NextResponse.json({ message: 'Không tìm thấy khách hàng' }, { status: 404 });
     }
@@ -151,7 +162,7 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const session = getSessionFromRequest(req);
+    const session = await getVerifiedSession(req);
     if (!session) {
       return NextResponse.json({ message: 'Vui lòng đăng nhập lại.' }, { status: 401 });
     }

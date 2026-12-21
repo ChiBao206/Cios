@@ -7,7 +7,12 @@ import {
   OAUTH_PENDING_COOKIE,
   verifyOAuthPayload,
 } from '../../../../../lib/googleAuth';
-import { SESSION_COOKIE_NAME, createSessionToken, sanitizeUser } from '../../../../../lib/auth';
+import {
+  SESSION_COOKIE_NAME,
+  createSessionToken,
+  isMobileClientRequest,
+  sanitizeUser,
+} from '../../../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,9 +50,14 @@ export async function GET(req: Request) {
       return clearResponse({ error: 'user_not_found' }, 404);
     }
 
-    const safeUser = sanitizeUser(userDoc as Record<string, unknown>);
-    const sessionToken = createSessionToken(safeUser);
-    const res = clearResponse({ user: safeUser, token: sessionToken }, 200);
+    const userRecord = userDoc as Record<string, unknown>;
+    const safeUser = sanitizeUser(userRecord);
+    const sessionToken = createSessionToken(userRecord);
+    const isMobile = isMobileClientRequest(req);
+    const res = clearResponse(
+      isMobile ? { user: safeUser, token: sessionToken } : { user: safeUser },
+      200
+    );
     res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
       sameSite: 'lax',

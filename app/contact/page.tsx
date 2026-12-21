@@ -5,7 +5,7 @@ import { Clock, Mail, MapPin, PhoneCall, Send } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import FloatingActions from "../components/FloatingActions";
-import { clearWebAuthSession } from "../lib/clientAuth";
+import { clearWebAuthSession, fetchCurrentUser } from "../lib/clientAuth";
 
 export default function ContactPage() {
   const [user, setUser] = useState<any>(null);
@@ -13,16 +13,17 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    const loggedInUser = localStorage.getItem("currentUser");
-    if (loggedInUser) {
-      const parsedUser = JSON.parse(loggedInUser);
+    let active = true;
+    fetchCurrentUser().then((parsedUser) => {
+      if (!active || !parsedUser) return;
       setUser(parsedUser);
       setFormData({
         name: parsedUser.username || "",
         phone: parsedUser.phone || "",
         issue: "",
       });
-    }
+    });
+    return () => { active = false; };
   }, []);
 
   const handleLogout = async () => {

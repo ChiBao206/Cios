@@ -85,10 +85,13 @@ async function fetchWithTimeout(path: string, init?: RequestInit): Promise<Respo
     const isExternal = path.startsWith('http') && !path.startsWith(API_BASE_URL);
     const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
     const headers = new Headers(init?.headers || {});
-    if (!isExternal && !headers.has('Authorization')) {
-      const token = inMemoryAuthToken || (await hydrateAuthToken());
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
+    if (!isExternal) {
+      headers.set('X-Client-Platform', 'mobile');
+      if (!headers.has('Authorization')) {
+        const token = inMemoryAuthToken || (await hydrateAuthToken());
+        if (token) {
+          headers.set('Authorization', `Bearer ${token}`);
+        }
       }
     }
     return await fetch(url, {

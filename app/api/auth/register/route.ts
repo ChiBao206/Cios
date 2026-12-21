@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE_NAME,
   createSessionToken,
   hashPassword,
+  isMobileClientRequest,
   sanitizeUser,
 } from '../../../../lib/auth';
 
@@ -74,9 +75,10 @@ export async function POST(req: Request) {
     const userObj = created.toObject();
     const token = createSessionToken(userObj);
     const safeUser = sanitizeUser(userObj);
+    const isMobile = isMobileClientRequest(req, body);
 
     const res = NextResponse.json(
-      { user: safeUser, token },
+      isMobile ? { user: safeUser, token } : { user: safeUser },
       { status: 201, headers: { 'Cache-Control': 'no-store' } }
     );
     res.cookies.set(SESSION_COOKIE_NAME, token, {

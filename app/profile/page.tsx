@@ -8,7 +8,7 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import FloatingActions from '../components/FloatingActions';
 import { useCart } from '../context/CartContext';
-import { clearWebAuthSession, withAuthHeaders } from '../lib/clientAuth';
+import { clearWebAuthSession, fetchCurrentUser, setWebAuthSession, withAuthHeaders } from '../lib/clientAuth';
 import { resolveCutoutImage } from '../lib/cutoutImage';
 
 export default function ProfilePage() {
@@ -42,38 +42,38 @@ export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const loggedInUser = localStorage.getItem('currentUser');
-    if (loggedInUser) {
-      const parsedUser = JSON.parse(loggedInUser);
-      setUser(parsedUser);
-      
-      if (parsedUser.avatar || parsedUser.image) {
-        setAvatar(parsedUser.avatar || parsedUser.image);
-      }
-      
-      setProfileForm({ 
-        username: parsedUser.username || '', 
-        phone: parsedUser.phone || '', 
-        email: parsedUser.email || 'chua_cap_nhat@gmail.com' 
-      });
-
-      if (parsedUser.phone) {
-        fetchOrders(parsedUser.phone); 
-        fetchSupports(parsedUser.username, parsedUser.phone);
-      }
-
-      if (parsedUser.username) {
-        fetchFavorites(parsedUser.username);
-      } else {
-        const savedFavs = localStorage.getItem('camera_bn_favs');
-        if(savedFavs) {
-          try { setFavorites(JSON.parse(savedFavs)); } catch(e) {}
+    let active = true;
+    fetchCurrentUser(true).then((parsedUser) => {
+      if (!active) return;
+      if (parsedUser) {
+        setUser(parsedUser);
+        if (parsedUser.avatar || parsedUser.image) {
+          setAvatar(parsedUser.avatar || parsedUser.image || '');
         }
-      }
+        setProfileForm({
+          username: parsedUser.username || '',
+          phone: parsedUser.phone || '',
+          email: parsedUser.email || 'chua_cap_nhat@gmail.com',
+        });
 
-    } else {
-      router.push('/login'); 
-    }
+        if (parsedUser.phone) {
+          fetchOrders(parsedUser.phone);
+          fetchSupports(parsedUser.username, parsedUser.phone);
+        }
+
+        if (parsedUser.username) {
+          fetchFavorites(parsedUser.username);
+        } else {
+          const savedFavs = localStorage.getItem('camera_bn_favs');
+          if (savedFavs) {
+            try { setFavorites(JSON.parse(savedFavs)); } catch (e) {}
+          }
+        }
+      } else {
+        router.push('/login');
+      }
+    });
+    return () => { active = false; };
   }, [router]);
 
   const fetchOrders = async (phone: string) => {
@@ -226,7 +226,7 @@ export default function ProfilePage() {
               
               if (res.ok) {
                 const updatedUser = { ...user, avatar: base64String, image: base64String };
-                localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+                setWebAuthSession(updatedUser);
                 setUser(updatedUser);
                 alert("Đã cập nhật ảnh đại diện!");
               }
@@ -254,7 +254,7 @@ export default function ProfilePage() {
         
         if (res.ok) {
           const updatedUser = { ...user, avatar: '', image: '' };
-          localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+          setWebAuthSession(updatedUser);
           setUser(updatedUser);
           alert("Đã xóa ảnh đại diện thành công!");
         }
@@ -345,7 +345,7 @@ export default function ProfilePage() {
       
       if (res.ok) {
         const updatedUser = { ...user, ...profileForm };
-        localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+        setWebAuthSession(updatedUser);
         setUser(updatedUser);
         alert("Cập nhật thông tin cá nhân thành công!");
       } else {

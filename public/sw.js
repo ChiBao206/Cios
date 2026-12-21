@@ -55,6 +55,8 @@ self.addEventListener('activate', (event) => {
 // Fetch: xử lý theo từng loại tài nguyên để vừa cập nhật mới khi online, vừa chạy được khi offline
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Bỏ qua Range requests (video mp4 trả về 206 Partial Content không cache được bằng Cache.put)
+  if (event.request.headers.has('range')) return;
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
@@ -95,9 +97,9 @@ self.addEventListener('fetch', (event) => {
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
-          if (response && response.ok) {
+          if (response && response.status === 200) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
           }
           return response;
         });
@@ -131,9 +133,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request, { cache: 'no-store' })
         .then((response) => {
-          if (response && response.ok) {
+          if (response && response.status === 200) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
           }
           return response;
         })
@@ -152,9 +154,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.ok) {
+        if (response && response.status === 200) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
         }
         return response;
       })

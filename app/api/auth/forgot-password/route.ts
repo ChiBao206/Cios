@@ -82,7 +82,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ message: 'Phiên OTP không hợp lệ hoặc đã hết hạn.' }, { status: 400 });
       }
 
-      await User.findByIdAndUpdate(verified.userId, { password: hashPassword(newPassword) });
+      await User.findByIdAndUpdate(verified.userId, {
+        $set: { password: hashPassword(newPassword) },
+        $inc: { tokenVersion: 1 },
+      });
       return NextResponse.json({ ok: true, message: 'Đặt lại mật khẩu thành công.' }, { status: 200 });
     }
 

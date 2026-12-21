@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import connectDB from '../../../lib/mongodb';
 import Category from '../../../models/Category';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 import db from '../../../db.json';
 
@@ -28,7 +29,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền thêm danh mục" }, { status: 403 });
     }
     await connectDB();
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
 // BỔ SUNG: HÀM SỬA TÊN DANH MỤC (PUT)
 export async function PUT(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền sửa danh mục" }, { status: 403 });
     }
     const url = new URL(req.url);
@@ -64,7 +65,7 @@ export async function PUT(req: Request) {
 // BỔ SUNG: HÀM XÓA DANH MỤC (DELETE)
 export async function DELETE(req: Request) {
   try {
-    if (!isAdminSession(getSessionFromRequest(req))) {
+    if (!isAdminSession(await getVerifiedSession(req))) {
       return NextResponse.json({ message: "Chỉ Admin mới có quyền xóa danh mục" }, { status: 403 });
     }
     const url = new URL(req.url);

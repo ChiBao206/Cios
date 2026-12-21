@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
 import connectDB from '../../../lib/mongodb';
 import User from '../../../models/User';
-import { getSessionFromRequest, isAdminSession } from '../../../lib/auth';
+import { isAdminSession } from '../../../lib/auth';
+import { getVerifiedSession } from '../../../lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
 // HÀM LẤY DANH SÁCH YÊU THÍCH TỪ MONGODB
 export async function GET(request: Request) {
   try {
-    const session = getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     if (!session) {
       return NextResponse.json({ favorites: [] }, {
         status: 401,
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
 // HÀM LƯU DANH SÁCH YÊU THÍCH LÊN MONGODB
 export async function POST(request: Request) {
   try {
-    const session = getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     if (!session) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }

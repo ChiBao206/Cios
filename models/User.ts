@@ -11,6 +11,7 @@ const UserSchema = new mongoose.Schema({
   image: { type: String, default: '' },
   googleId: { type: String, default: '' },
   authProvider: { type: String, default: 'local' },
+  tokenVersion: { type: Number, default: 0 },
   cart: { type: [mongoose.Schema.Types.Mixed], default: [] },
   favorites: { type: [mongoose.Schema.Types.Mixed], default: [] }
 }, { timestamps: true, strict: false });
