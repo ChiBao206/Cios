@@ -305,7 +305,7 @@ export default function ShopChatWidget() {
                 title={mode === 'ai' ? 'Chuyển sang chat với Người bán thật' : 'Bật lại Trợ lý AI tự động'}
               >
                 <i className={mode === 'ai' ? 'fas fa-headset' : 'fas fa-robot'}></i>
-                <span>{mode === 'ai' ? 'Gặp Shop' : 'Bật AI'}</span>
+                <span>{mode === 'ai' ? 'Chat với Shop' : 'Bật AI'}</span>
               </button>
               <button
                 type="button"
@@ -323,7 +323,7 @@ export default function ShopChatWidget() {
             {mode === 'ai' ? (
               <>
                 <i className="fas fa-sparkles"></i>
-                <span>AI tư vấn sản phẩm, giá, tồn kho & phí ship • Bấm &quot;Gặp Shop&quot; nếu cần người bán</span>
+                <span>AI tư vấn sản phẩm, giá, tồn kho & phí ship • Bấm &quot;Chat với Shop&quot; nếu cần người bán</span>
               </>
             ) : (
               <>
@@ -348,7 +348,7 @@ export default function ShopChatWidget() {
                 <h4>Xin chào! Mình là Trợ lý AI CIOs Camera</h4>
                 <p>
                   Hỏi mình về camera Wifi/IP, đầu ghi, giá bán, bảo hành 24 tháng hoặc bấm{' '}
-                  <strong>Gặp Shop</strong> để chat trực tiếp với người bán nhé!
+                  <strong>Chat với Shop</strong> để chat trực tiếp với người bán nhé!
                 </p>
               </div>
             )}

@@ -218,7 +218,7 @@ export default function ChatScreen({ navigation, route }: Props) {
             color={mode === 'human' ? '#0c4a6e' : '#ffffff'}
           />
           <Text style={[styles.modeBtnText, mode === 'human' && styles.modeBtnTextHuman]}>
-            {mode === 'ai' ? 'Gặp Shop' : 'Bật AI'}
+            {mode === 'ai' ? 'Chat với Shop' : 'Bật AI'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -232,7 +232,7 @@ export default function ChatScreen({ navigation, route }: Props) {
         />
         <Text style={[styles.modeBarText, mode === 'human' && { color: '#92400e' }]}>
           {mode === 'ai'
-            ? 'AI tư vấn sản phẩm, giá, tồn kho & ship • Bấm "Gặp Shop" khi cần người thật'
+            ? 'AI tư vấn sản phẩm, giá, tồn kho & ship • Bấm "Chat với Shop" khi cần người thật'
             : 'Bạn đang chat trực tiếp với Người bán CIOs • Tin nhắn tự cập nhật'}
         </Text>
       </View>
