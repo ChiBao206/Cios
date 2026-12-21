@@ -10933,3 +10933,30 @@ body {
 .vf-zigzag-media.is-angle-glow {
   background: radial-gradient(circle at 50% 72%, rgba(56, 189, 248, 0.28) 0%, #051322 72%) !important;
 }
+
+/* Fix ô nhập liệu trên toàn bộ các trang nền tối (Login, Register, Cart, Profile, Contact, PDP, Home)
+   không bị quy tắc input:focus toàn cục tô nền trắng trùng màu chữ trắng + fix Chrome autofill */
+.vf-dark-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+.vf-dark-page select:focus,
+.vf-dark-page textarea:focus,
+.cios-editorial-home input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+.cios-editorial-home select:focus,
+.cios-editorial-home textarea:focus {
+  background: #061526 !important;
+  color: #f8fafc !important;
+  border-color: #38bdf8 !important;
+  caret-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22) !important;
+}
+
+.vf-dark-page input:-webkit-autofill,
+.vf-dark-page input:-webkit-autofill:hover,
+.vf-dark-page input:-webkit-autofill:focus,
+.cios-editorial-home input:-webkit-autofill,
+.cios-editorial-home input:-webkit-autofill:hover,
+.cios-editorial-home input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #061526 inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #38bdf8 !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
