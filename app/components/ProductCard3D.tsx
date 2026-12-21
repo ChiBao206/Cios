@@ -131,6 +131,8 @@ export default function ProductCard3D({
           href={`/product/${productId}`}
           onClick={onProductClick}
           className="vf-prod-img-link"
+          data-transition-img={cutoutSrc}
+          data-transition-label={product.name}
         >
           <div className="vf-prod-spotlight" aria-hidden="true" />
           <img src={cutoutSrc} alt={product.name} loading="lazy" />
@@ -141,6 +143,8 @@ export default function ProductCard3D({
             href={`/product/${productId}`}
             onClick={onProductClick}
             className="vf-qbtn-ghost"
+            data-transition-img={cutoutSrc}
+            data-transition-label={product.name}
           >
             <Eye size={13} />
             <span>Chi tiết</span>

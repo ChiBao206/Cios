@@ -313,6 +313,8 @@ export default function HomeHero3D({
                 <Link
                   href={`/product/${slide.productId}`}
                   className="vf-btn-solid"
+                  data-transition-img={slide.image}
+                  data-transition-label={`${slide.line1} ${slide.line2}`}
                 >
                   <span>Xem chi tiết</span>
                 </Link>

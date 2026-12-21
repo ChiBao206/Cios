@@ -7927,78 +7927,187 @@ body {
    Tối ưu chuẩn laptop 1366x768, Desktop 1920px, Tablet & Mobile
    ========================================================= */
 
-/* ---- CINEMATIC DARK STUDIO PAGE TRANSITION (GIỐNG 100% GIÂY 00:00, 00:03, 00:08, 00:34, 00:38) ---- */
-@keyframes vfCurtainReveal {
-  0% { opacity: 1; transform: translate3d(0, 0, 0); }
-  58% { opacity: 1; transform: translate3d(0, 0, 0); }
-  100% { opacity: 0; transform: translate3d(0, -18px, 0); }
+/* ---- CINEMATIC DIAGONAL SLASH PAGE & CATEGORY TRANSITION (100% GIỐNG VIDEO MẪU 00:00, 00:03, 00:38) ---- */
+@keyframes vfIntroBackdrop {
+  0%, 76% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
-@keyframes vfBeamSweep {
-  0% { transform: scaleX(0); opacity: 1; }
-  70% { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0; }
+@keyframes vfIntroGlide {
+  0% { opacity: 0; transform: translate3d(-46vw, 0, 0) scale(0.9); }
+  18% { opacity: 1; transform: translate3d(-12vw, 0, 0) scale(1); }
+  68% { opacity: 1; transform: translate3d(16vw, 0, 0) scale(1.03); }
+  100% { opacity: 0; transform: translate3d(52vw, 0, 0) scale(1.06); }
 }
 
-@keyframes vfEmblemGlide {
-  0% { opacity: 0; transform: translate3d(-26px, 0, 0) scale(0.95); }
-  30% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  72% { opacity: 1; transform: translate3d(14px, 0, 0) scale(1); }
-  100% { opacity: 0; transform: translate3d(38px, 0, 0) scale(1.03); }
+@keyframes vfBackdropEnter {
+  0% { opacity: 0; }
+  45%, 100% { opacity: 1; }
 }
 
-.vf-page-wipe {
+@keyframes vfBackdropExit {
+  0%, 35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes vfSlashInMain {
+  0% { transform: translate3d(-135%, 0, 0) skewX(-22deg); }
+  100% { transform: translate3d(135%, 0, 0) skewX(-22deg); }
+}
+
+@keyframes vfSlashInSub {
+  0% { transform: translate3d(-150%, 0, 0) skewX(-22deg); }
+  100% { transform: translate3d(135%, 0, 0) skewX(-22deg); }
+}
+
+@keyframes vfSlashOutMain {
+  0% { transform: translate3d(-135%, 0, 0) skewX(-22deg); }
+  100% { transform: translate3d(135%, 0, 0) skewX(-22deg); }
+}
+
+@keyframes vfTransHeroIn {
+  0% { opacity: 0; transform: translate3d(-32px, 0, 0) scale(0.86); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes vfTransHeroPulse {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -6px, 0) scale(1.035); }
+}
+
+@keyframes vfTransHeroOut {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(38px, 0, 0) scale(1.06); }
+}
+
+.vf-transition-stage {
   position: fixed;
   inset: 0;
   z-index: 99998;
   pointer-events: none;
   overflow: hidden;
-}
-
-.vf-wipe-beam {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2.5px;
-  z-index: 2;
-  background: linear-gradient(90deg, #0ea5e9 0%, #7dd3fc 65%, #ffffff 100%);
-  transform-origin: left center;
-  will-change: transform, opacity;
-  animation: vfBeamSweep 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.vf-wipe-curtain {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 48%, #071b30 0%, #030a12 72%);
   display: flex;
   align-items: center;
   justify-content: center;
-  will-change: transform, opacity;
-  animation: vfCurtainReveal 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.vf-wipe-emblem {
+.vf-trans-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, #071b30 0%, #030a12 72%);
+  will-change: opacity;
+}
+
+.vf-trans-slash {
+  position: absolute;
+  top: -12%;
+  bottom: -12%;
+  left: 0;
+  width: 68vw;
+  min-width: 460px;
+  will-change: transform;
+  opacity: 0;
+}
+
+.vf-trans-slash-main {
+  background: linear-gradient(105deg, rgba(14, 165, 233, 0.92) 0%, rgba(2, 132, 199, 0.96) 55%, rgba(7, 89, 133, 0.92) 100%);
+  box-shadow: 0 0 60px rgba(56, 189, 248, 0.35);
+  z-index: 3;
+}
+
+.vf-trans-slash-sub {
+  width: 24vw;
+  min-width: 180px;
+  background: linear-gradient(105deg, rgba(125, 211, 252, 0.55) 0%, rgba(56, 189, 248, 0.12) 100%);
+  z-index: 4;
+}
+
+.vf-trans-hero-wrap {
+  position: relative;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   will-change: transform, opacity;
-  animation: vfEmblemGlide 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.vf-wipe-emblem img {
-  width: 96px;
-  height: 96px;
+.vf-trans-floor-light {
+  position: absolute;
+  bottom: 24px;
+  width: 220px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.42) 0%, transparent 72%);
+}
+
+.vf-trans-product-img {
+  position: relative;
+  z-index: 2;
+  width: clamp(140px, 20vw, 220px);
+  height: clamp(140px, 20vw, 220px);
   object-fit: contain;
 }
 
-.vf-wipe-emblem span {
-  font-size: 10.5px;
+.vf-trans-label {
+  position: relative;
+  z-index: 2;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.28em;
-  color: rgba(125, 211, 252, 0.85);
+  color: #7dd3fc;
+  text-transform: uppercase;
+  text-align: center;
+  max-width: 82vw;
+}
+
+/* Mode 1: Intro đầu trang (giây 00:00 -> 00:01) */
+.vf-transition-stage.is-intro .vf-trans-backdrop {
+  animation: vfIntroBackdrop 1.02s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.vf-transition-stage.is-intro .vf-trans-hero-wrap {
+  animation: vfIntroGlide 0.98s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Mode 2: Enter — Vệt chéo Ocean Blue quét vào + sản phẩm hiện lên ở trung tâm (giây 00:02.8 -> 00:03.2) */
+.vf-transition-stage.is-enter .vf-trans-backdrop {
+  animation: vfBackdropEnter 0.32s ease forwards;
+}
+.vf-transition-stage.is-enter .vf-trans-slash-main {
+  opacity: 1;
+  animation: vfSlashInMain 0.44s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.vf-transition-stage.is-enter .vf-trans-slash-sub {
+  opacity: 1;
+  animation: vfSlashInSub 0.48s 0.04s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.vf-transition-stage.is-enter .vf-trans-hero-wrap {
+  animation: vfTransHeroIn 0.34s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Mode 3: Hold — Giữ sản phẩm sắc nét ở trung tâm trong lúc trang mới sẵn sàng (giây 00:03.2 -> 00:03.5) */
+.vf-transition-stage.is-hold .vf-trans-backdrop {
+  opacity: 1;
+}
+.vf-transition-stage.is-hold .vf-trans-hero-wrap {
+  opacity: 1;
+  animation: vfTransHeroPulse 1.1s ease-in-out infinite;
+}
+
+/* Mode 4: Exit — Vệt chéo Ocean Blue quét mở ra trang mới (giây 00:03.5 -> 00:03.8) */
+.vf-transition-stage.is-exit .vf-trans-backdrop {
+  animation: vfBackdropExit 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.vf-transition-stage.is-exit .vf-trans-slash-main {
+  opacity: 1;
+  animation: vfSlashOutMain 0.52s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.vf-transition-stage.is-exit .vf-trans-slash-sub {
+  opacity: 1;
+  animation: vfSlashInSub 0.54s 0.04s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.vf-transition-stage.is-exit .vf-trans-hero-wrap {
+  animation: vfTransHeroOut 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* ---- COMPACT FLOATING DOCK (KHÔNG BAO GIỜ ĐÈ LÊN NỘI DUNG!) ---- */

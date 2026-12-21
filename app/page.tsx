@@ -713,24 +713,52 @@ export default function Home() {
                 <div 
                   className={`category-nav-item ${selectedCategory === "all" ? "active" : ""}`}
                   onClick={() => {
-                    if (!hasMovedCat.current) setSelectedCategory("all");
+                    if (!hasMovedCat.current && selectedCategory !== "all") {
+                      window.dispatchEvent(
+                        new CustomEvent("cios-route-transition", {
+                          detail: {
+                            image: "/showcase/kbone-h21p.png",
+                            label: "TẤT CẢ THIẾT BỊ AN NINH",
+                            durationMs: 440,
+                          },
+                        })
+                      );
+                      setTimeout(() => setSelectedCategory("all"), 210);
+                    }
                   }}
                 >
                   <i className="fas fa-border-all" style={{ fontSize: '11px' }}></i>
                   <span>Tất cả sản phẩm</span>
                 </div>
-                {categories.map((cat) => (
+                {categories.map((cat) => {
+                  const catIdStr = String(cat.id || cat._id);
+                  return (
                   <div 
-                    key={cat.id || cat._id}
-                    className={`category-nav-item ${selectedCategory === String(cat.id || cat._id) ? "active" : ""}`}
+                    key={catIdStr}
+                    className={`category-nav-item ${selectedCategory === catIdStr ? "active" : ""}`}
                     onClick={() => {
-                      if (!hasMovedCat.current) setSelectedCategory(String(cat.id || cat._id));
+                      if (!hasMovedCat.current && selectedCategory !== catIdStr) {
+                        const firstInCat = products.find(
+                          (p) => String(p.category_id) === catIdStr
+                        );
+                        window.dispatchEvent(
+                          new CustomEvent("cios-route-transition", {
+                            detail: {
+                              image: firstInCat?.image || "/showcase/kbone-h21p.png",
+                              label: String(cat.name || "DANH MỤC").toUpperCase(),
+                              durationMs: 440,
+                            },
+                          })
+                        );
+                        setTimeout(() => setSelectedCategory(catIdStr), 210);
+                      }
                     }}
                   >
                     <span>{cat.name}</span>
                     <i className="fas fa-chevron-right" style={{ fontSize: '11px' }}></i>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {canScrollRight && (
