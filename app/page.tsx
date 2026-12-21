@@ -11,6 +11,7 @@ import FloatingActions from "@/app/components/FloatingActions";
 import HomeHero3D from "@/app/components/HomeHero3D";
 import HomeShowcaseSections from "@/app/components/HomeShowcaseSections";
 import ProductCard3D from "@/app/components/ProductCard3D";
+import { resolveCutoutImage } from "./lib/cutoutImage";
 import { clearWebAuthSession, withAuthHeaders } from "./lib/clientAuth";
 import db from "../db.json";
 
@@ -622,6 +623,7 @@ export default function Home() {
       <HomeHero3D
         onExploreClick={scrollToProducts}
         featuredProduct={heroCameraProduct}
+        products={products}
         totalProductsCount={products.length}
         saleDiscount={isSaleDay ? saleDiscount : 0}
       />
@@ -881,7 +883,7 @@ export default function Home() {
                       title={item.name}
                     >
                       <div className="sidebar-order-thumb">
-                        <img src={displayImg} alt={item.name || 'Sản phẩm'} />
+                        <img src={resolveCutoutImage(displayImg)} alt={item.name || 'Sản phẩm'} />
                       </div>
                       <div className="sidebar-order-info">
                         <div className="sidebar-order-buyer">

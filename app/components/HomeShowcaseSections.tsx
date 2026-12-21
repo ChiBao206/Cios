@@ -164,6 +164,42 @@ export default function HomeShowcaseSections({
   const [camCount, setCamCount] = useState(SPACE_PRESETS[0].defaultCams);
   const [storageDays, setStorageDays] = useState(15);
 
+  // Form đăng ký tư vấn & khảo sát nhanh (giống giây 00:25 trong video)
+  const [leadForm, setLeadForm] = useState({
+    name: "",
+    phone: "",
+    need: "Tư vấn lắp đặt Camera Gia Đình",
+    note: "",
+  });
+  const [leadSubmitting, setLeadSubmitting] = useState(false);
+  const [leadDone, setLeadDone] = useState(false);
+
+  const handleLeadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leadForm.name.trim() || !leadForm.phone.trim()) return;
+    setLeadSubmitting(true);
+    try {
+      const res = await fetch("/api/supports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: leadForm.name.trim(),
+          phone: leadForm.phone.trim(),
+          issue: `[${leadForm.need}] ${leadForm.note.trim() || "Đăng ký khảo sát & tư vấn từ Trang chủ"}`,
+          status: "Chưa trả lời",
+        }),
+      });
+      if (res.ok) {
+        setLeadDone(true);
+        setLeadForm({ ...leadForm, note: "" });
+      }
+    } catch {
+      // ignore network error silently, user can retry
+    } finally {
+      setLeadSubmitting(false);
+    }
+  };
+
   const selectedSpace =
     SPACE_PRESETS.find((s) => s.id === spaceId) || SPACE_PRESETS[0];
   const selectedStorage =
@@ -533,6 +569,96 @@ export default function HomeShowcaseSections({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. ĐĂNG KÝ TƯ VẤN & KHẢO SÁT TẬN NƠI (GIỐNG GIÂY 00:25 TRONG VIDEO) */}
+      <section className="ed-section ed-consult-section" data-ed-reveal>
+        <div className="ed-container">
+          <div className="vf-consult-grid">
+            <div className="vf-consult-left">
+              <div className="ed-eyebrow">KHẢO SÁT MIỄN PHÍ TẠI NHÀ</div>
+              <h2 className="ed-heading">
+                Đăng ký tư vấn <span>&amp; khảo sát tận nơi</span>
+              </h2>
+              <p className="vf-consult-desc">
+                Để lại thông tin, kỹ thuật viên CIOs Camera sẽ gọi lại trong 15 phút để tư vấn góc lắp tối ưu và báo giá trọn gói minh bạch.
+              </p>
+
+              <div className="vf-consult-showcase">
+                <div className="vf-consult-meta">
+                  <span>MẪU ĐƯỢC CHỌN NHIỀU NHẤT</span>
+                  <strong>Dahua Wifi Hero A1</strong>
+                  <small>Xoay 360° AI • Bảo hành 24 tháng 1 đổi 1</small>
+                  <div className="vf-consult-price">
+                    <span>Giá trọn bộ từ</span>
+                    <strong>690.000 ₫</strong>
+                  </div>
+                </div>
+                <img src="/showcase/dahua-hero.png" alt="Dahua Hero A1" />
+              </div>
+            </div>
+
+            <div className="vf-consult-right">
+              <div className="vf-consult-info-bar">
+                <div>
+                  <span>SHOWROOM TP.HCM</span>
+                  <strong>12 Trịnh Đình Thảo, Q. Tân Phú</strong>
+                </div>
+                <div>
+                  <span>HOTLINE KỸ THUẬT 24/7</span>
+                  <strong>0971.024.173</strong>
+                </div>
+              </div>
+
+              <form className="vf-consult-form" onSubmit={handleLeadSubmit}>
+                <div className="vf-form-row-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Họ và tên *"
+                    value={leadForm.name}
+                    onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })}
+                  />
+                  <input
+                    type="tel"
+                    required
+                    placeholder="Số điện thoại *"
+                    value={leadForm.phone}
+                    onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })}
+                  />
+                </div>
+
+                <select
+                  value={leadForm.need}
+                  onChange={(e) => setLeadForm({ ...leadForm, need: e.target.value })}
+                >
+                  <option value="Tư vấn lắp đặt Camera Gia Đình">Tư vấn lắp đặt Camera Gia Đình</option>
+                  <option value="Lắp đặt Camera Cửa Hàng / Quán Cafe">Lắp đặt Camera Cửa Hàng / Quán Cafe</option>
+                  <option value="Hệ thống Camera Kho Xưởng / Văn Phòng">Hệ thống Camera Kho Xưởng / Văn Phòng</option>
+                  <option value="Nâng cấp Hạ tầng Wifi / Đầu ghi hình">Nâng cấp Hạ tầng Wifi / Đầu ghi hình</option>
+                </select>
+
+                <textarea
+                  rows={3}
+                  placeholder="Ghi chú thêm (số lượng mắt dự kiến, khu vực quận/huyện...)"
+                  value={leadForm.note}
+                  onChange={(e) => setLeadForm({ ...leadForm, note: e.target.value })}
+                />
+
+                <div className="vf-form-submit-row">
+                  <span>
+                    {leadDone
+                      ? "✓ Đã tiếp nhận! Kỹ thuật viên sẽ liên hệ ngay."
+                      : "Miễn phí 100% chi phí khảo sát nội thành."}
+                  </span>
+                  <button type="submit" className="vf-btn-solid" disabled={leadSubmitting}>
+                    <span>{leadSubmitting ? "Đang gửi..." : "Đặt lịch khảo sát"}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       </section>

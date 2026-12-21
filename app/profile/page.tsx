@@ -9,6 +9,7 @@ import Footer from '../components/Footer';
 import FloatingActions from '../components/FloatingActions';
 import { useCart } from '../context/CartContext';
 import { clearWebAuthSession, withAuthHeaders } from '../lib/clientAuth';
+import { resolveCutoutImage } from '../lib/cutoutImage';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -92,7 +93,7 @@ export default function ProfilePage() {
                rawPrice: Number(i.price || 0),
                price: Number(i.price || 0).toLocaleString('vi-VN') + ' đ',
                total: (Number(i.price || 0) * Number(i.cartQty || i.quantity || 1)).toLocaleString('vi-VN') + ' đ',
-               img: i.image || i.img || i.image_url || "https://placehold.co/100x100?text=Camera",
+               img: resolveCutoutImage(i.image || i.img || i.image_url || "https://placehold.co/100x100?text=Camera"),
                rawItem: i
            })) : [{ 
                _id: 'item_1',
@@ -557,27 +558,53 @@ export default function ProfilePage() {
   });
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: "'Segoe UI', sans-serif" }}>
+    <div className="vf-dark-page vf-profile-page" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       
       <style>{`
         .avatar-container:hover .avatar-overlay { opacity: 1 !important; }
-        .profile-input { width: 100%; padding: 12px; border: 1px solid #bae6fd; border-radius: 8px; font-size: 14px; outline: none; margin-bottom: 20px; transition: 0.3s; background: rgba(255, 255, 255, 0.85); }
-        .profile-input:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15); }
-        .btn-outline:hover { background: #e0f2fe !important; }
-        .invoice-table th { padding: 12px 10px; text-align: left; color: #0369a1; font-size: 11px; text-transform: uppercase; border-bottom: 2px solid #bae6fd; font-weight: 800; }
-        .invoice-table td { padding: 15px 10px; border-bottom: 1px dashed rgba(186, 230, 253, 0.6); font-size: 14px; color: #334155; vertical-align: middle; }
-        .fav-card { border: 1px solid #bae6fd; border-radius: 12px; overflow: hidden; transition: 0.3s; position: relative; background: rgba(255, 255, 255, 0.7); }
-        .fav-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(2, 132, 199, 0.15); border-color: #38bdf8; }
-        .chat-bubble-user { background: linear-gradient(135deg, #0284c7, #0369a1); color: white; padding: 12px 18px; border-radius: 18px 18px 0 18px; max-width: 70%; font-size: 14px; align-self: flex-end; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25); }
-        .chat-bubble-admin { background: rgba(240, 249, 255, 0.9); color: #0c4a6e; padding: 12px 18px; border-radius: 18px 18px 18px 0; max-width: 70%; font-size: 14px; border: 1px solid #bae6fd; }
+        .profile-input { width: 100%; padding: 12px; border: 1px solid rgba(148, 197, 255, 0.2); border-radius: 8px; font-size: 14px; outline: none; margin-bottom: 20px; transition: 0.3s; background: #040d17; color: #f8fafc; }
+        .profile-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16); }
+        .btn-outline:hover { background: rgba(56, 189, 248, 0.15) !important; }
+        .invoice-table th { padding: 12px 10px; text-align: left; color: #7dd3fc; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid rgba(148, 197, 255, 0.2); font-weight: 800; }
+        .invoice-table td { padding: 15px 10px; border-bottom: 1px dashed rgba(148, 197, 255, 0.14); font-size: 14px; color: #e2e8f0; vertical-align: middle; }
+        .fav-card { border: 1px solid rgba(148, 197, 255, 0.16); border-radius: 14px; overflow: hidden; transition: 0.3s; position: relative; background: #040d17; }
+        .fav-card:hover { transform: translateY(-5px); box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45); border-color: #38bdf8; }
+        .chat-bubble-user { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: white; padding: 12px 18px; border-radius: 18px 18px 0 18px; max-width: 70%; font-size: 14px; align-self: flex-end; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25); }
+        .chat-bubble-admin { background: #0a1d32; color: #e2e8f0; padding: 12px 18px; border-radius: 18px 18px 18px 0; max-width: 70%; font-size: 14px; border: 1px solid rgba(148, 197, 255, 0.2); }
+
+        .vf-profile-page .profile-sidebar,
+        .vf-profile-page .profile-main {
+          background: #071626 !important;
+          border-color: rgba(148, 197, 255, 0.14) !important;
+          color: #e2e8f0 !important;
+        }
+        .vf-profile-page .profile-sidebar h3,
+        .vf-profile-page .profile-main h2,
+        .vf-profile-page .profile-main h3,
+        .vf-profile-page .profile-main h4 {
+          color: #f8fafc !important;
+        }
+        .vf-profile-page .settings-container > div,
+        .vf-profile-page #chat-box-container {
+          background: #040d17 !important;
+          border-color: rgba(148, 197, 255, 0.16) !important;
+        }
+        .vf-profile-page .settings-container label {
+          color: #bae6fd !important;
+        }
+        .vf-profile-page .invoice-table td {
+          color: #cbd5e1 !important;
+        }
 
         /* CSS CHO MODAL QUÊN MẬT KHẨU */
         .forgot-modal-overlay {
-          position: fixed; inset: 0; background: rgba(12, 74, 110, 0.8); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 20px; backdrop-filter: blur(8px);
+          position: fixed; inset: 0; background: rgba(2, 6, 15, 0.82); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 20px; backdrop-filter: blur(8px);
         }
         .forgot-modal-content {
-          background: rgba(240, 249, 255, 0.95); backdrop-filter: blur(16px); border-radius: 16px; width: 100%; max-width: 450px; padding: 30px; box-shadow: 0 25px 50px -12px rgba(2, 132, 199, 0.35); border: 1px solid #bae6fd; position: relative;
+          background: #071626; border-radius: 16px; width: 100%; max-width: 450px; padding: 30px; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.55); border: 1px solid rgba(56, 189, 248, 0.25); position: relative; color: #f8fafc;
         }
+        .forgot-modal-content h3 { color: #ffffff !important; }
+        .forgot-modal-content p, .forgot-modal-content label { color: #cbd5e1 !important; }
         .forgot-btn {
           width: 100%; padding: 14px; background: #3b82f6; color: white; border: none; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px;
         }
@@ -768,28 +795,28 @@ export default function ProfilePage() {
               )}
             </div>
 
-            <h3 style={{ fontSize: '18px', color: '#0c4a6e', margin: '0 0 5px', fontWeight: '800' }}>{user.username}</h3>
-            <span style={{ display: 'inline-block', padding: '4px 12px', background: 'rgba(224, 242, 254, 0.8)', color: '#0284c7', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', border: '1px solid #bae6fd' }}>Thành viên thân thiết</span>
+            <h3 style={{ fontSize: '18px', color: '#f8fafc', margin: '0 0 5px', fontWeight: '800' }}>{user.username}</h3>
+            <span style={{ display: 'inline-block', padding: '4px 12px', background: 'rgba(14, 165, 233, 0.16)', color: '#7dd3fc', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', border: '1px solid rgba(56, 189, 248, 0.3)' }}>Thành viên thân thiết</span>
           </div>
 
           <ul style={{ listStyle: 'none', padding: '15px 0', margin: 0 }}>
-            <li onClick={() => setActiveTab('orders')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'orders' ? '#0284c7' : '#475569', background: activeTab === 'orders' ? 'rgba(224, 242, 254, 0.8)' : 'transparent', borderLeft: activeTab === 'orders' ? '4px solid #0284c7' : '4px solid transparent' }}>
-              <i className="fas fa-box" style={{ width: '20px', color: '#0284c7' }}></i> Lịch sử đơn hàng
+            <li onClick={() => setActiveTab('orders')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'orders' ? '#38bdf8' : '#cbd5e1', background: activeTab === 'orders' ? 'rgba(14, 165, 233, 0.14)' : 'transparent', borderLeft: activeTab === 'orders' ? '4px solid #38bdf8' : '4px solid transparent' }}>
+              <i className="fas fa-box" style={{ width: '20px', color: '#38bdf8' }}></i> Lịch sử đơn hàng
             </li>
-            <li onClick={() => setActiveTab('favorites')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'favorites' ? '#0284c7' : '#475569', background: activeTab === 'favorites' ? 'rgba(224, 242, 254, 0.8)' : 'transparent', borderLeft: activeTab === 'favorites' ? '4px solid #0284c7' : '4px solid transparent' }}>
-              <i className="fas fa-heart" style={{ width: '20px', color: '#f43f5e' }}></i> Sản phẩm yêu thích
+            <li onClick={() => setActiveTab('favorites')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'favorites' ? '#38bdf8' : '#cbd5e1', background: activeTab === 'favorites' ? 'rgba(14, 165, 233, 0.14)' : 'transparent', borderLeft: activeTab === 'favorites' ? '4px solid #38bdf8' : '4px solid transparent' }}>
+              <i className="fas fa-heart" style={{ width: '20px', color: '#fb7185' }}></i> Sản phẩm yêu thích
             </li>
-            <li onClick={() => setActiveTab('support')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'support' ? '#0284c7' : '#475569', background: activeTab === 'support' ? 'rgba(224, 242, 254, 0.8)' : 'transparent', borderLeft: activeTab === 'support' ? '4px solid #0284c7' : '4px solid transparent' }}>
-              <i className="fas fa-comments" style={{ width: '20px', color: '#0284c7' }}></i> Chat với Admin
+            <li onClick={() => setActiveTab('support')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'support' ? '#38bdf8' : '#cbd5e1', background: activeTab === 'support' ? 'rgba(14, 165, 233, 0.14)' : 'transparent', borderLeft: activeTab === 'support' ? '4px solid #38bdf8' : '4px solid transparent' }}>
+              <i className="fas fa-comments" style={{ width: '20px', color: '#38bdf8' }}></i> Chat với Admin
             </li>
-            <li onClick={() => setActiveTab('settings')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'settings' ? '#0284c7' : '#475569', background: activeTab === 'settings' ? 'rgba(224, 242, 254, 0.8)' : 'transparent', borderLeft: activeTab === 'settings' ? '4px solid #0284c7' : '4px solid transparent' }}>
-              <i className="fas fa-cog" style={{ width: '20px', color: '#64748b' }}></i> Cài đặt tài khoản
+            <li onClick={() => setActiveTab('settings')} style={{ padding: '15px 25px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: '600', color: activeTab === 'settings' ? '#38bdf8' : '#cbd5e1', background: activeTab === 'settings' ? 'rgba(14, 165, 233, 0.14)' : 'transparent', borderLeft: activeTab === 'settings' ? '4px solid #38bdf8' : '4px solid transparent' }}>
+              <i className="fas fa-cog" style={{ width: '20px', color: '#94a3b8' }}></i> Cài đặt tài khoản
             </li>
           </ul>
 
           <div style={{ padding: '20px' }}>
-            <Link href="/" style={{ display: 'block', textAlign: 'center', padding: '10px', color: '#0284c7', border: '1px solid #bae6fd', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none', marginBottom: '10px', background: 'rgba(255, 255, 255, 0.8)' }}><i className="fas fa-arrow-left"></i> Về Trang chủ</Link>
-            <button onClick={handleLogout} style={{ width: '100%', padding: '10px', background: 'rgba(224, 242, 254, 0.8)', color: '#0369a1', border: '1px solid #bae6fd', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Đăng xuất</button>
+            <Link href="/" style={{ display: 'block', textAlign: 'center', padding: '10px', color: '#bae6fd', border: '1px solid rgba(148, 197, 255, 0.25)', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none', marginBottom: '10px', background: '#040d17' }}><i className="fas fa-arrow-left"></i> Về Trang chủ</Link>
+            <button onClick={handleLogout} style={{ width: '100%', padding: '10px', background: 'rgba(239, 68, 68, 0.14)', color: '#fca5a5', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Đăng xuất</button>
           </div>
         </aside>
 
@@ -802,16 +829,16 @@ export default function ProfilePage() {
                 <Link href="/" style={{ background: '#3b82f6', color: 'white', padding: '8px 15px', borderRadius: '6px', textDecoration: 'none', fontWeight: 'bold', fontSize: '13px' }}><i className="fas fa-plus"></i> Mua đơn mới</Link>
               </div>
 
-              <div style={{ display: 'flex', gap: '20px', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
-                <button onClick={() => setOrderSubTab('placed')} style={{ background: 'none', border: 'none', padding: '10px 0', fontWeight: 'bold', fontSize: '14px', color: orderSubTab === 'placed' ? '#3b82f6' : '#64748b', borderBottom: orderSubTab === 'placed' ? '2px solid #3b82f6' : '2px solid transparent', cursor: 'pointer' }}><i className="fas fa-shopping-cart"></i> Đơn hàng đã đặt</button>
-                <button onClick={() => setOrderSubTab('canceled')} style={{ background: 'none', border: 'none', padding: '10px 0', fontWeight: 'bold', fontSize: '14px', color: orderSubTab === 'canceled' ? '#e11d48' : '#64748b', borderBottom: orderSubTab === 'canceled' ? '2px solid #e11d48' : '2px solid transparent', cursor: 'pointer' }}><i className="fas fa-trash-alt"></i> Đơn hàng đã hủy</button>
+              <div style={{ display: 'flex', gap: '20px', borderBottom: '1px solid rgba(148, 197, 255, 0.16)', marginBottom: '20px' }}>
+                <button onClick={() => setOrderSubTab('placed')} style={{ background: 'none', border: 'none', padding: '10px 0', fontWeight: 'bold', fontSize: '14px', color: orderSubTab === 'placed' ? '#38bdf8' : '#94a3b8', borderBottom: orderSubTab === 'placed' ? '2px solid #38bdf8' : '2px solid transparent', cursor: 'pointer' }}><i className="fas fa-shopping-cart"></i> Đơn hàng đã đặt</button>
+                <button onClick={() => setOrderSubTab('canceled')} style={{ background: 'none', border: 'none', padding: '10px 0', fontWeight: 'bold', fontSize: '14px', color: orderSubTab === 'canceled' ? '#fb7185' : '#94a3b8', borderBottom: orderSubTab === 'canceled' ? '2px solid #fb7185' : '2px solid transparent', cursor: 'pointer' }}><i className="fas fa-trash-alt"></i> Đơn hàng đã hủy</button>
               </div>
 
               {displayedOrders.length > 0 ? (
                 <div className="invoice-table-wrapper" style={{ overflowX: 'auto', width: '100%', WebkitOverflowScrolling: 'touch' }}>
                   <table className="invoice-table" style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse', marginTop: '10px' }}>
                     <thead>
-                      <tr style={{ textAlign: 'left', color: '#64748b', fontSize: '12px', borderBottom: '2px solid #bae6fd' }}>
+                      <tr style={{ textAlign: 'left', color: '#7dd3fc', fontSize: '12px', borderBottom: '1px solid rgba(148, 197, 255, 0.2)' }}>
                         <th style={{ padding: '14px 10px' }}>MÃ ĐƠN</th>
                         <th>NGÀY ĐẶT</th>
                         <th>TỔNG TIỀN</th>
@@ -821,15 +848,15 @@ export default function ProfilePage() {
                     </thead>
                     <tbody>
                       {displayedOrders.map((order, index) => (
-                        <tr key={index} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '16px 10px', color: '#0284c7', fontWeight: 'bold' }}>#{order.id}</td>
-                          <td style={{ color: '#475569', fontSize: '13px' }}>{order.date}</td>
-                          <td style={{ color: '#0f172a', fontWeight: '800', fontSize: '15px' }}>{order.total}</td>
+                        <tr key={index} style={{ borderBottom: '1px solid rgba(148, 197, 255, 0.1)' }}>
+                          <td style={{ padding: '16px 10px', color: '#38bdf8', fontWeight: 'bold' }}>#{order.id}</td>
+                          <td style={{ color: '#cbd5e1', fontSize: '13px' }}>{order.date}</td>
+                          <td style={{ color: '#f8fafc', fontWeight: '800', fontSize: '15px' }}>{order.total}</td>
                           <td>
                             <span style={{ 
                               padding: '5px 12px', 
-                              background: order.status === 'Đã hủy' ? '#fee2e2' : order.status === 'Thành công' ? '#dcfce7' : '#eff6ff', 
-                              color: order.status === 'Đã hủy' ? '#ef4444' : order.status === 'Thành công' ? '#16a34a' : '#0284c7', 
+                              background: order.status === 'Đã hủy' ? 'rgba(239, 68, 68, 0.16)' : order.status === 'Thành công' ? 'rgba(16, 185, 129, 0.16)' : 'rgba(14, 165, 233, 0.18)', 
+                              color: order.status === 'Đã hủy' ? '#fca5a5' : order.status === 'Thành công' ? '#34d399' : '#7dd3fc', 
                               borderRadius: '20px', 
                               fontSize: '12px', 
                               fontWeight: '700',
@@ -875,12 +902,12 @@ export default function ProfilePage() {
                                 onClick={() => setViewOrder(order)} 
                                 className="btn-outline" 
                                 style={{ 
-                                  border: '1px solid #cbd5e1', 
-                                  background: 'white', 
+                                  border: '1px solid rgba(148, 197, 255, 0.25)', 
+                                  background: '#040d17', 
                                   padding: '7px 14px', 
                                   borderRadius: '6px', 
                                   fontSize: '12px', 
-                                  color: '#334155', 
+                                  color: '#bae6fd', 
                                   cursor: 'pointer',
                                   fontWeight: '600'
                                 }}
@@ -925,13 +952,13 @@ export default function ProfilePage() {
                       >
                         <i className="fas fa-trash-alt"></i>
                       </button>
-                      <div style={{ height: '180px', padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'white' }}>
-                        <img src={fav.image || fav.img || fav.image_url || "https://placehold.co/200x200?text=Camera"} alt={fav.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                      <div style={{ height: '180px', padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(circle at 50% 60%, rgba(56, 189, 248, 0.16), rgba(4, 13, 23, 0.85))' }}>
+                        <img src={resolveCutoutImage(fav.image || fav.img || fav.image_url || "https://placehold.co/200x200?text=Camera")} alt={fav.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                       </div>
-                      <div style={{ padding: '15px', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
-                        <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#1e293b', lineHeight: '1.4', height: '40px', overflow: 'hidden' }}>{fav.name}</h4>
-                        <div style={{ color: '#e11d48', fontWeight: 'bold', fontSize: '15px' }}>{Number(fav.price || 0).toLocaleString('vi-VN')} đ</div>
-                        <Link href={`/product/${fav._id || fav.id}`} style={{ display: 'block', textAlign: 'center', background: '#3b82f6', color: 'white', padding: '8px', borderRadius: '4px', textDecoration: 'none', fontWeight: 'bold', fontSize: '12px', marginTop: '15px' }}>XEM CHI TIẾT</Link>
+                      <div style={{ padding: '15px', background: '#071626', borderTop: '1px solid rgba(148, 197, 255, 0.14)' }}>
+                        <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#f8fafc', lineHeight: '1.4', height: '40px', overflow: 'hidden' }}>{fav.name}</h4>
+                        <div style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '15px' }}>{Number(fav.price || 0).toLocaleString('vi-VN')} đ</div>
+                        <Link href={`/product/${fav._id || fav.id}`} style={{ display: 'block', textAlign: 'center', background: '#0284c7', color: 'white', padding: '8px', borderRadius: '6px', textDecoration: 'none', fontWeight: 'bold', fontSize: '12px', marginTop: '15px' }}>XEM CHI TIẾT</Link>
                       </div>
                     </div>
                   ))}
@@ -982,13 +1009,13 @@ export default function ProfilePage() {
                 ))}
               </div>
 
-              <form onSubmit={handleSubmitSupport} style={{ display: 'flex', gap: '10px', marginTop: '20px', background: 'white', padding: '10px', borderRadius: '30px', border: '1px solid #cbd5e1', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
+              <form onSubmit={handleSubmitSupport} style={{ display: 'flex', gap: '10px', marginTop: '20px', background: '#040d17', padding: '10px', borderRadius: '30px', border: '1px solid rgba(148, 197, 255, 0.22)' }}>
                 <input 
                   type="text" 
                   value={supportIssue} 
                   onChange={e => setSupportIssue(e.target.value)} 
                   placeholder="Nhập tin nhắn..." 
-                  style={{ flex: 1, padding: '10px 15px', border: 'none', background: 'transparent', outline: 'none', fontSize: '14px' }} 
+                  style={{ flex: 1, padding: '10px 15px', border: 'none', background: 'transparent', color: '#f8fafc', outline: 'none', fontSize: '14px' }} 
                 />
                 <button type="submit" style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#3b82f6', color: 'white', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: '0.2s' }}>
                   <i className="fas fa-paper-plane"></i>

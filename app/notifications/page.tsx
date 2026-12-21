@@ -1,101 +1,96 @@
 "use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useCart } from '../context/CartContext';
-import NotifBadge from '../components/NotifBadge';
-import Header from '../components/Header';
-import Footer from '../components/Footer';
-import FloatingActions from '../components/FloatingActions';
-import { clearWebAuthSession, withAuthHeaders } from '../lib/clientAuth';
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { Bell, Lock } from "lucide-react";
+import Header from "../components/Header";
+import Footer from "../components/Footer";
+import FloatingActions from "../components/FloatingActions";
+import { clearWebAuthSession, withAuthHeaders } from "../lib/clientAuth";
 
 export default function NotificationsPage() {
-  const { totalItems } = useCart(); // Thêm cái này để lấy số lượng giỏ hàng
   const [user, setUser] = useState<any>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const loggedInUser = localStorage.getItem('currentUser');
+    const loggedInUser = localStorage.getItem("currentUser");
     if (loggedInUser) {
       const parsedUser = JSON.parse(loggedInUser);
       setUser(parsedUser);
       fetchNotifications(parsedUser.phone, parsedUser.username);
-      
-      // Cập nhật lại mốc thời gian xem thông báo
-      localStorage.setItem('lastReadNotifs', Date.now().toString());
+      localStorage.setItem("lastReadNotifs", Date.now().toString());
     } else {
       setIsLoading(false);
     }
   }, []);
 
-  // Thêm hàm Đăng xuất
-const handleLogout = async () => {
-    localStorage.removeItem('camera_bn_cart'); 
+  const handleLogout = async () => {
+    localStorage.removeItem("camera_bn_cart");
     await clearWebAuthSession();
-    window.location.href = '/'; 
+    window.location.href = "/";
   };
 
   const fetchNotifications = async (phone: string, username: string) => {
     setIsLoading(true);
     try {
       const [orderRes, supportRes] = await Promise.all([
-        fetch('/api/orders', withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
-        fetch('/api/supports', withAuthHeaders()).catch(() => ({ ok: false, json: () => [] }))
+        fetch("/api/orders", withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
+        fetch("/api/supports", withAuthHeaders()).catch(() => ({ ok: false, json: () => [] })),
       ]);
 
       const orders = orderRes.ok ? await orderRes.json() : [];
       const supports = supportRes.ok ? await supportRes.json() : [];
 
-      const myOrders = orders.filter((o: any) => o.customer_phone === phone);
-      const mySupports = supports.filter((s: any) => s.customer === username || s.phone === phone);
+      const myOrders = Array.isArray(orders)
+        ? orders.filter((o: any) => o.customer_phone === phone)
+        : [];
+      const mySupports = Array.isArray(supports)
+        ? supports.filter((s: any) => s.customer === username || s.phone === phone)
+        : [];
 
-      let notifs: any[] = [];
+      const notifs: any[] = [];
 
       myOrders.forEach((o: any) => {
         notifs.push({
           id: `order_success_${o._id}`,
-          type: 'success',
-          icon: 'fas fa-check-circle',
-          color: '#10b981',
-          title: 'Đặt hàng thành công',
-          message: `Đơn hàng #${String(o._id || o.id).slice(-6).toUpperCase()} trị giá ${Number(o.total_money).toLocaleString('vi-VN')}đ đã được ghi nhận.`,
+          icon: "fas fa-check-circle",
+          color: "#34d399",
+          title: "Đặt hàng thành công",
+          message: `Đơn hàng #${String(o._id || o.id).slice(-6).toUpperCase()} trị giá ${Number(o.total_money).toLocaleString("vi-VN")}đ đã được ghi nhận.`,
           date: o.createdAt || new Date().toISOString(),
-          link: '/profile'
+          link: "/profile",
         });
 
-        if (o.status === 'Đang giao hàng' || o.status === 'Đã vận chuyển') {
+        if (o.status === "Đang giao hàng" || o.status === "Đã vận chuyển") {
           notifs.push({
             id: `order_shipping_${o._id}`,
-            type: 'shipping',
-            icon: 'fas fa-truck',
-            color: '#f59e0b',
-            title: 'Đơn hàng đang trung chuyển',
-            message: `Kiện hàng #${String(o._id || o.id).slice(-6).toUpperCase()} đang trên đường giao đến bạn. Vui lòng chú ý điện thoại nhé!`,
+            icon: "fas fa-truck",
+            color: "#fbbf24",
+            title: "Đơn hàng đang trung chuyển",
+            message: `Kiện hàng #${String(o._id || o.id).slice(-6).toUpperCase()} đang trên đường giao đến bạn.`,
             date: o.updatedAt || o.createdAt,
-            link: '/profile'
+            link: "/profile",
           });
         }
       });
 
       mySupports.forEach((s: any) => {
-        if (s.status === 'Đã trả lời' && s.admin_reply) {
+        if (s.status === "Đã trả lời" && s.admin_reply) {
           notifs.push({
             id: `support_reply_${s._id}`,
-            type: 'message',
-            icon: 'fas fa-comment-dots',
-            color: '#3b82f6',
-            title: 'Admin đã phản hồi tin nhắn',
+            icon: "fas fa-comment-dots",
+            color: "#38bdf8",
+            title: "Quản trị viên đã phản hồi",
             message: `"${s.admin_reply}"`,
             date: s.updatedAt || s.createdAt,
-            link: '/profile' 
+            link: "/profile",
           });
         }
       });
 
       notifs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       setNotifications(notifs);
-
     } catch (error) {
       console.error("Lỗi lấy thông báo:", error);
     }
@@ -103,84 +98,79 @@ const handleLogout = async () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: "'Segoe UI', sans-serif" }}>
-      
-      {/* 0. TOP UTILITY BAR */}
-      <div className="top-utility-bar">
-        <div className="top-bar-container">
-          <div className="top-bar-left">
-            <span><i className="fas fa-phone-alt"></i> Hotline tư vấn: <strong style={{ color: '#ffffff' }}>0971.024.173</strong></span>
-            <span><i className="fas fa-map-marker-alt"></i> 12 Trịnh Đình Thảo, Tân Phú, TP. HCM</span>
-          </div>
-          <div className="top-bar-right">
-            <span><i className="fas fa-truck"></i> Miễn phí lắp đặt nội thành</span>
-            <span><i className="fas fa-shield-alt"></i> Bảo hành chính hãng 24 tháng</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 1. HEADER */}
+    <div className="vf-dark-page">
       <Header user={user} activePage="notifications" onLogout={handleLogout} />
 
-      {/* MAIN CONTENT */}
-      <main style={{ maxWidth: '800px', width: '95%', margin: '40px auto', flex: 1 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-          <h1 style={{ fontSize: '24px', color: '#0c4a6e', fontWeight: '900', margin: 0 }}><i className="fas fa-bell" style={{ color: '#0284c7' }}></i> THÔNG BÁO CỦA BẠN</h1>
-        </div>
+      <main className="vf-pdp-section" style={{ flex: 1 }}>
+        <div className="vf-container" style={{ maxWidth: "820px" }}>
+          <div className="vf-pdp-sec-head">
+            <span className="vf-eyebrow">CẬP NHẬT ĐƠN HÀNG &amp; HỖ TRỢ</span>
+            <h1 style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <Bell size={24} color="#38bdf8" /> Thông báo của bạn
+            </h1>
+          </div>
 
-        {/* NẾU CHƯA ĐĂNG NHẬP */}
-        {!user && !isLoading && (
-          <div style={{ background: 'rgba(240, 249, 255, 0.8)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: '60px 20px', borderRadius: '16px', textAlign: 'center', boxShadow: '0 8px 30px rgba(2, 132, 199, 0.1)', border: '1px solid rgba(186, 230, 253, 0.75)' }}>
-            <i className="fas fa-user-lock" style={{ fontSize: '60px', color: '#7dd3fc', marginBottom: '20px' }}></i>
-            <h2 style={{ fontSize: '20px', color: '#0c4a6e', marginBottom: '10px' }}>Vui lòng đăng nhập để xem thông báo</h2>
-            <p style={{ color: '#64748b', marginBottom: '25px' }}>Đăng nhập để theo dõi tình trạng đơn hàng và tin nhắn từ quản trị viên.</p>
-            <div style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
-              <Link href="/login" style={{ padding: '12px 30px', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: 'white', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none', boxShadow: '0 4px 15px rgba(2, 132, 199, 0.35)' }}>Đăng nhập</Link>
-              <Link href="/register" style={{ padding: '12px 30px', background: 'rgba(255, 255, 255, 0.8)', color: '#0284c7', border: '1px solid #0284c7', borderRadius: '8px', fontWeight: 'bold', textDecoration: 'none' }}>Đăng ký</Link>
+          {!user && !isLoading && (
+            <div className="vf-empty-box">
+              <Lock size={42} color="#38bdf8" />
+              <h3>Vui lòng đăng nhập để xem thông báo</h3>
+              <p>Theo dõi tiến độ giao lắp đơn hàng và phản hồi kỹ thuật theo thời gian thực.</p>
+              <div className="vf-empty-actions">
+                <Link href="/login" className="vf-btn-solid">
+                  <span>Đăng nhập</span>
+                </Link>
+                <Link href="/register" className="vf-btn-outline">
+                  <span>Tạo tài khoản</span>
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* ĐANG TẢI DỮ LIỆU */}
-        {user && isLoading && (
-           <div style={{ textAlign: 'center', padding: '50px', color: '#0369a1', fontWeight: 'bold' }}>Đang tải thông báo...</div>
-        )}
+          {isLoading && (
+            <div className="vf-empty-reviews">Đang đồng bộ thông báo mới nhất...</div>
+          )}
 
-        {/* NẾU ĐÃ ĐĂNG NHẬP & CÓ DỮ LIỆU */}
-        {user && !isLoading && notifications.length > 0 && (
-          <div style={{ background: 'rgba(240, 249, 255, 0.8)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderRadius: '16px', boxShadow: '0 8px 30px rgba(2, 132, 199, 0.1)', border: '1px solid rgba(186, 230, 253, 0.75)', overflow: 'hidden' }}>
-            {notifications.map((notif, index) => (
-              <Link key={notif.id} href={notif.link} style={{ display: 'flex', padding: '20px', borderBottom: index !== notifications.length - 1 ? '1px solid rgba(186, 230, 253, 0.5)' : 'none', textDecoration: 'none', transition: '0.2s', background: 'rgba(255, 255, 255, 0.4)' }} onMouseEnter={e => e.currentTarget.style.background = 'rgba(224, 242, 254, 0.8)'} onMouseLeave={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.4)'}>
-                <div style={{ width: '50px', height: '50px', borderRadius: '50%', background: `${notif.color}15`, color: notif.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', flexShrink: 0, marginRight: '20px' }}>
-                  <i className={notif.icon}></i>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                    <h4 style={{ margin: 0, fontSize: '15px', color: '#0c4a6e', fontWeight: 'bold' }}>{notif.title}</h4>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>
-                      {new Date(notif.date).toLocaleDateString('vi-VN')} {new Date(notif.date).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})}
-                    </span>
-                  </div>
-                  <p style={{ margin: 0, fontSize: '14px', color: '#334155', lineHeight: '1.5' }}>{notif.message}</p>
-                </div>
+          {user && !isLoading && notifications.length === 0 && (
+            <div className="vf-empty-box">
+              <Bell size={40} color="#64748b" />
+              <h3>Chưa có thông báo mới</h3>
+              <p>Khi bạn đặt hàng hoặc gửi câu hỏi kỹ thuật, thông báo sẽ hiển thị tại đây.</p>
+              <Link href="/" className="vf-btn-solid">
+                <span>Khám phá thiết bị</span>
               </Link>
-            ))}
-          </div>
-        )}
+            </div>
+          )}
 
-        {/* NẾU KHÔNG CÓ THÔNG BÁO NÀO */}
-        {user && !isLoading && notifications.length === 0 && (
-          <div style={{ background: 'rgba(240, 249, 255, 0.8)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: '60px 20px', borderRadius: '16px', textAlign: 'center', boxShadow: '0 8px 30px rgba(2, 132, 199, 0.1)', border: '1px solid rgba(186, 230, 253, 0.75)' }}>
-            <i className="far fa-bell-slash" style={{ fontSize: '60px', color: '#7dd3fc', marginBottom: '20px' }}></i>
-            <h2 style={{ fontSize: '18px', color: '#0369a1' }}>Bạn chưa có thông báo nào</h2>
-          </div>
-        )}
+          {user && !isLoading && notifications.length > 0 && (
+            <div className="vf-notif-stack">
+              {notifications.map((item) => (
+                <Link href={item.link} key={item.id} className="vf-notif-item">
+                  <div
+                    className="vf-notif-icon"
+                    style={{ color: item.color, borderColor: `${item.color}40` }}
+                  >
+                    <i className={item.icon} />
+                  </div>
+                  <div className="vf-notif-body">
+                    <div className="vf-notif-head">
+                      <strong>{item.title}</strong>
+                      <span>
+                        {new Date(item.date).toLocaleDateString("vi-VN", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                    <p>{item.message}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </main>
 
-      {/* FLOATING SPEED DIAL */}
       <FloatingActions />
-
-      {/* FOOTER */}
       <Footer />
     </div>
   );

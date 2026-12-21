@@ -8,6 +8,8 @@ import NotifBadge from '@/app/components/NotifBadge';
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import FloatingActions from '@/app/components/FloatingActions';
+import ProductDetailShowroom from '@/app/components/ProductDetailShowroom';
+import { resolveCutoutImage } from '@/app/lib/cutoutImage';
 import { clearWebAuthSession, withAuthHeaders } from '../../lib/clientAuth';
 import db from '@/db.json';
 
@@ -900,6 +902,10 @@ export default function ProductDetail() {
   const [activeTab, setActiveTab] = useState<'desc' | 'specs' | 'reviews'>('desc'); 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isZoomModalOpen, setIsZoomModalOpen] = useState(false); 
+  const [selectedBundleIdx, setSelectedBundleIdx] = useState(0);
+  const [isConsultModalOpen, setIsConsultModalOpen] = useState(false);
+  const [consultForm, setConsultForm] = useState({ name: '', phone: '', address: '', note: '' });
+  const [consultSending, setConsultSending] = useState(false);
   
   // STATE LẤY DỮ LIỆU NHANH
   const [user, setUser] = useState<any>(null);
@@ -1145,20 +1151,20 @@ export default function ProductDetail() {
 
   if (isLoading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f8fafc' }}>
+      <div className="vf-dark-page" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <Header user={user} onLogout={handleLogout} />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 20px' }}>
           <div style={{ textAlign: 'center' }}>
             <div style={{
               width: '44px',
               height: '44px',
-              border: '3.5px solid #e0f2fe',
-              borderTopColor: '#0284c7',
+              border: '3px solid rgba(56, 189, 248, 0.2)',
+              borderTopColor: '#38bdf8',
               borderRadius: '50%',
               animation: 'spin 0.8s linear infinite',
               margin: '0 auto 16px'
             }} />
-            <p style={{ color: '#0369a1', fontWeight: '700', fontSize: '16px' }}>Đang tải thông tin sản phẩm...</p>
+            <p style={{ color: '#7dd3fc', fontWeight: '700', fontSize: '15px' }}>Đang tải cấu hình thiết bị...</p>
           </div>
         </div>
         <Footer />
@@ -1277,839 +1283,69 @@ export default function ProductDetail() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      
-      {/* 0. TOP UTILITY BAR */}
-      <div className="top-utility-bar">
-        <div className="top-bar-container">
-          <div className="top-bar-left">
-            <span><i className="fas fa-phone-alt"></i> Hotline tư vấn: <strong style={{ color: '#ffffff' }}>0971.024.173</strong></span>
-            <span><i className="fas fa-map-marker-alt"></i> 12 Trịnh Đình Thảo, Tân Phú, TP. HCM</span>
-          </div>
-          <div className="top-bar-right">
-            <span><i className="fas fa-truck"></i> Miễn phí lắp đặt nội thành</span>
-            <span><i className="fas fa-shield-alt"></i> Bảo hành chính hãng 24 tháng</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 1. HEADER */}
-      <Header user={user} onLogout={handleLogout} />
-
-      {/* MAIN CONTAINER */}
-      <main className="product-detail-main">
-        {/* THANH ĐIỀU HƯỚNG & NÚT QUAY LẠI CHUẨN MỌI THIẾT BỊ */}
-        <div className="product-breadcrumb-bar">
-          <button 
-            type="button"
-            onClick={() => router.push('/')}
-            className="product-back-btn"
-            title="Quay lại danh sách sản phẩm"
-          >
-            <i className="fas fa-arrow-left"></i> Quay lại danh sách
-          </button>
-
-          <div className="product-breadcrumb">
-            <Link href="/" title="Về trang chủ">Trang chủ</Link>
-            <span style={{ color: '#cbd5e1' }}>›</span>
-            <span style={{ color: '#0369a1' }}>{categoryName}</span>
-            <span style={{ color: '#cbd5e1' }}>›</span>
-            <span style={{ color: '#0284c7', fontWeight: '700' }}>{product.name}</span>
-          </div>
-        </div>
-
-        {/* KHUNG SẢN PHẨM CHÍNH (PRODUCT SHOWCASE) */}
-        <div className="product-showcase-card">
-          {/* Sale badge */}
-          {isSaleDay && saleDiscount > 0 && (
-            <div className="product-sale-badge">
-              🔥 GIẢM NGAY {saleDiscount}% HÔM NAY
-            </div>
-          )}
-
-          {/* CỘT ẢNH SẢN PHẨM CHÍNH (GALLERY SLIDER & THUMBNAILS) */}
-          <div className="product-gallery-col">
-            <div className="product-main-img-box">
-              <img 
-                src={currentMainImg} 
-                alt={product.name} 
-              />
-
-              {/* Nút lướt ảnh trái / phải */}
-              {productImages.length > 1 && (
-                <>
-                  <button 
-                    onClick={handlePrevImg}
-                    className="product-img-nav-btn prev"
-                    title="Ảnh trước"
-                  >
-                    <i className="fas fa-chevron-left"></i>
-                  </button>
-
-                  <button 
-                    onClick={handleNextImg}
-                    className="product-img-nav-btn next"
-                    title="Ảnh kế tiếp"
-                  >
-                    <i className="fas fa-chevron-right"></i>
-                  </button>
-                </>
-              )}
-
-              {/* Icon phóng to ảnh ở góc dưới bên trái */}
-              <button 
-                onClick={() => setIsZoomModalOpen(true)}
-                className="product-zoom-trigger-btn"
-                title="Phóng to ảnh"
-              >
-                <i className="fas fa-expand-alt"></i>
-              </button>
-
-              {/* Tag số thứ tự ảnh */}
-              <div className="product-img-counter-tag">
-                <i className="fas fa-images"></i> {activeImageIndex + 1} / {productImages.length}
-              </div>
-            </div>
-
-            {/* DẢI THUMBNAILS THU NHỎ BÊN DƯỚI */}
-            {productImages.length > 1 && (
-              <div className="product-thumbnails-row">
-                {productImages.map((img, idx) => {
-                  const isActive = activeImageIndex === idx;
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => setActiveImageIndex(idx)}
-                      className={`product-thumb-btn${isActive ? " is-active" : ""}`}
-                      title={`Xem góc ảnh ${idx + 1}`}
-                    >
-                      <img 
-                        src={img} 
-                        alt={`${product.name} góc ${idx + 1}`} 
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Dải thông số nhanh */}
-            <div className="product-quick-specs-grid">
-              <div className="product-quick-spec-item">
-                <i className="fas fa-award"></i>
-                <span className="product-quick-spec-title">Chính Hãng</span>
-                <span className="product-quick-spec-desc">Bảo hành 24T</span>
-              </div>
-              <div className="product-quick-spec-item">
-                <i className="fas fa-bolt"></i>
-                <span className="product-quick-spec-title">Giao Hỏa Tốc</span>
-                <span className="product-quick-spec-desc">Nhận trong 2H</span>
-              </div>
-              <div className="product-quick-spec-item">
-                <i className="fas fa-shield-alt"></i>
-                <span className="product-quick-spec-title">Đổi Mới 1-1</span>
-                <span className="product-quick-spec-desc">Trong 30 ngày</span>
-              </div>
-            </div>
-          </div>
-
-          {/* CỘT THÔNG TIN VÀ NÚT MUA HÀNG */}
-          <div className="product-info-col">
-            <div className="product-info-topbar">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span className="product-sku-tag">
-                  SKU: {String(product._id || product.id).slice(-6).toUpperCase()}
-                </span>
-                <span className="product-stock-tag">
-                  <i className="fas fa-check-circle"></i> Còn hàng
-                </span>
-              </div>
-
-              <button 
-                onClick={() => toggleFavorite(product)}
-                className={`product-fav-btn ${isFavorited ? 'active' : ''}`}
-                style={{
-                  color: isFavorited ? '#ef4444' : undefined,
-                  borderColor: isFavorited ? '#f87171' : undefined,
-                  backgroundColor: isFavorited ? '#fef2f2' : undefined,
-                  boxShadow: isFavorited ? '0 2px 10px rgba(239, 68, 68, 0.35)' : undefined
-                }}
-                title={isFavorited ? "Bỏ yêu thích" : "Lưu vào yêu thích"}
-              >
-                <i className="fas fa-heart" style={{ color: isFavorited ? '#ef4444' : undefined }}></i>
-              </button>
-            </div>
-
-            <h1 className="product-title-heading">
-              {product.name}
-            </h1>
-
-            {/* Đánh giá & đã bán */}
-            <div className="product-rating-row">
-              {totalReviews > 0 && avgRating ? (
-                <>
-                  <div style={{ color: '#f59e0b', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{ fontWeight: '800', color: '#0f172a' }}>{avgRating}</span>
-                    <span>{'★'.repeat(Math.round(Number(avgRating)))}{'☆'.repeat(5 - Math.round(Number(avgRating)))}</span>
-                  </div>
-                  <span>•</span>
-                  <button 
-                    onClick={() => setActiveTab('reviews')}
-                    style={{ background: 'transparent', border: 'none', color: '#0284c7', fontWeight: '700', cursor: 'pointer', textDecoration: 'underline' }}
-                  >
-                    {totalReviews} đánh giá khách hàng
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div style={{ color: '#94a3b8', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ color: '#cbd5e1' }}>☆☆☆☆☆</span>
-                    <span style={{ color: '#64748b', fontWeight: '600', fontSize: '13px' }}>Chưa có đánh giá</span>
-                  </div>
-                  <span>•</span>
-                  <button 
-                    onClick={() => {
-                      setActiveTab('reviews');
-                      setShowReviewForm(true);
-                    }}
-                    style={{ background: 'transparent', border: 'none', color: '#0284c7', fontWeight: '700', cursor: 'pointer', textDecoration: 'underline' }}
-                  >
-                    Viết đánh giá đầu tiên
-                  </button>
-                </>
-              )}
-              <span>•</span>
-              <span>Đã bán <strong>{Number(product.sold) || 0}</strong></span>
-            </div>
-
-            {/* Khung Giá bán */}
-            <div className="product-price-box">
-              <span className="product-current-price">
-                {currentPrice.toLocaleString('vi-VN')} đ
-              </span>
-              {isSaleDay && saleDiscount > 0 && (
-                <span className="product-old-price">
-                  {Number(product.price).toLocaleString('vi-VN')} đ
-                </span>
-              )}
-              <span className="product-vat-tag">
-                [Đã bao gồm VAT]
-              </span>
-            </div>
-
-            {/* HỘP QUÀ TẶNG & KHUYẾN MÃI ĐẶC QUYỀN */}
-            <div className="product-gift-box">
-              <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#0369a1', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <i className="fas fa-gift" style={{ color: '#0284c7', fontSize: '16px' }}></i> ƯU ĐÃI ĐẶC BIỆT KHI MUA HÀNG HÔM NAY
-              </div>
-              <ul style={{ fontSize: '13px', color: '#334155', lineHeight: '1.7', paddingLeft: '4px', listStyleType: 'none', margin: 0 }}>
-                {giftLines.map((gift, idx) => (
-                  <li key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <span style={{ color: '#0284c7', fontSize: '12px' }}>🎁</span>
-                    <span>{gift}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Chọn số lượng */}
-            <div className="product-qty-row">
-              <span style={{ fontSize: '14px', fontWeight: '700', color: '#0c4a6e' }}>Số lượng:</span>
-              <div className="product-qty-control">
-                <button 
-                  onClick={handleDecrease}
-                  className="product-qty-btn"
-                >
-                  -
-                </button>
-                <input 
-                  type="text" 
-                  value={quantity} 
-                  readOnly 
-                  className="product-qty-input"
-                />
-                <button 
-                  onClick={handleIncrease}
-                  className="product-qty-btn"
-                >
-                  +
-                </button>
-              </div>
-              <span style={{ fontSize: '13px', color: '#64748b' }}>
-                (Còn {product.quantity} sản phẩm trong kho)
-              </span>
-            </div>
-
-            {/* Nút hành động */}
-            <div className="product-actions-row">
-              {Number(product.quantity) > 0 ? (
-                <>
-                  <button 
-                    onClick={() => {
-                      if (!user) {
-                        alert("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng!");
-                        router.push('/login');
-                      } else {
-                        addToCart(product, quantity, true);
-                        alert(`🎉 Đã thêm ${quantity} sản phẩm vào giỏ hàng thành công!`);
-                      }
-                    }}
-                    className="btn-add-to-cart"
-                  >
-                    <i className="fas fa-cart-plus"></i> THÊM VÀO GIỎ
-                  </button>
-
-                  <button 
-                    onClick={() => {
-                      if (!user) {
-                        alert("Vui lòng đăng nhập để mua hàng!");
-                        router.push('/login');
-                      } else {
-                        addToCart(product, quantity, false);
-                        router.push('/cart');
-                      }
-                    }}
-                    className="btn-card-action btn-buy-now"
-                  >
-                    <i className="fas fa-bolt"></i> MUA NGAY (GIAO 2H)
-                  </button>
-                </>
-              ) : (
-                <button disabled className="btn-card-action" style={{ width: '100%', padding: '14px', background: '#cbd5e1', cursor: 'not-allowed' }}>
-                  SẢN PHẨM TẠM HẾT HÀNG
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* TABS NỘI DUNG CHI TIẾT (MÔ TẢ - THÔNG SỐ - ĐÁNH GIÁ) */}
-        <div className="product-tabs-card">
-          {/* Tab Header */}
-          <div className="product-tabs-header">
-            <button 
-              onClick={() => setActiveTab('desc')}
-              className={`product-tab-btn${activeTab === 'desc' ? " is-active" : ""}`}
-            >
-              <i className="fas fa-file-alt"></i> 
-              <span className="tab-text-full">Mô Tả Chi Tiết</span>
-              <span className="tab-text-short">Mô tả</span>
-            </button>
-
-            <button 
-              onClick={() => setActiveTab('specs')}
-              className={`product-tab-btn${activeTab === 'specs' ? " is-active" : ""}`}
-            >
-              <i className="fas fa-cogs"></i> 
-              <span className="tab-text-full">Thông Số Kỹ Thuật</span>
-              <span className="tab-text-short">Thông số</span>
-            </button>
-
-            <button 
-              onClick={() => setActiveTab('reviews')}
-              className={`product-tab-btn${activeTab === 'reviews' ? " is-active" : ""}`}
-            >
-              <i className="fas fa-star"></i> 
-              <span className="tab-text-full">Đánh Giá ({totalReviews})</span>
-              <span className="tab-text-short">Đánh giá ({totalReviews})</span>
-            </button>
-          </div>
-
-          {/* Tab Body */}
-          <div className="product-tab-body">
-            
-            {/* TAB 1: MÔ TẢ CHI TIẾT */}
-            {activeTab === 'desc' && (
-              <div>
-                <h3 style={{ fontSize: '20px', color: '#0c4a6e', fontWeight: '800', marginBottom: '16px' }}>
-                  Giới thiệu tổng quan về {product.name}
-                </h3>
-                <p style={{ marginBottom: '16px', color: '#334155', fontSize: '15.5px', fontWeight: '500', lineHeight: '1.8' }}>
-                  {product.description || `Sản phẩm ${product.name} chính hãng phân phối bởi CIOs Camera, đáp ứng tiêu chuẩn chất lượng và độ bền cao.`}
-                </p>
-                <p style={{ marginBottom: '25px', color: '#475569', lineHeight: '1.8' }}>
-                  {extraDesc}
-                </p>
-
-                {/* ẢNH MINH HỌA NẰM CHÍNH GIỮA */}
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  alignItems: 'center', 
-                  justifyContent: 'center', 
-                  margin: '40px auto', 
-                  textAlign: 'center',
-                  width: '100%'
-                }}>
-                  <div style={{ 
-                    maxWidth: '520px', 
-                    width: '100%', 
-                    background: '#ffffff', 
-                    borderRadius: '20px', 
-                    padding: '30px', 
-                    boxShadow: '0 12px 35px -5px rgba(2, 132, 199, 0.15)', 
-                    border: '1.5px solid #bae6fd',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    margin: '0 auto'
-                  }}>
-                    <img 
-                      src={currentMainImg} 
-                      alt={product.name} 
-                      style={{ 
-                        maxWidth: '100%', 
-                        maxHeight: '380px', 
-                        objectFit: 'contain', 
-                        margin: '0 auto', 
-                        display: 'block',
-                        transition: 'all 0.3s ease'
-                      }} 
-                    />
-                  </div>
-                  <span style={{ fontSize: '13px', color: '#64748b', marginTop: '12px', fontStyle: 'italic' }}>
-                    Hình ảnh thiết kế chi tiết của {product.name} chính hãng
-                  </span>
-                </div>
-
-                {/* KHỐI 4 TÍNH NĂNG NỔI BẬT THEO LOẠI THIẾT BỊ */}
-                <h3 style={{ fontSize: '18px', color: '#0c4a6e', fontWeight: '800', margin: '35px 0 16px' }}>
-                  Điểm Nổi Bật Vượt Trội
-                </h3>
-                <div className="product-highlights-grid">
-                  {highlights.map((h, i) => (
-                    <div key={i} className="product-highlight-item">
-                      <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#0284c7', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', marginBottom: '12px' }}>
-                        <i className={h.icon}></i>
-                      </div>
-                      <strong style={{ display: 'block', fontSize: '15px', color: '#0c4a6e', marginBottom: '6px' }}>{h.title}</strong>
-                      <p style={{ margin: 0, fontSize: '13.5px', color: '#475569' }}>{h.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 2: THÔNG SỐ KỸ THUẬT */}
-            {activeTab === 'specs' && (
-              <div className="product-specs-table-wrapper">
-                <table className="product-specs-table">
-                  <tbody>
-                    {specs.map((item, idx) => (
-                      <tr key={idx} style={{ borderBottom: idx < specs.length - 1 ? '1px solid #e0f2fe' : 'none', background: idx % 2 === 0 ? '#f0f9ff' : '#ffffff' }}>
-                        <td style={{ width: '35%', fontWeight: '700', color: '#0c4a6e', background: idx % 2 === 1 ? '#f8fafc' : undefined }}>
-                          {item.label}
-                        </td>
-                        <td style={{ 
-                          color: (item as any).green ? '#16a34a' : (item.highlight ? '#0284c7' : '#1e293b'), 
-                          fontWeight: (item as any).green || item.highlight ? '800' : '500' 
-                        }}>
-                          {item.value}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* TAB 3: ĐÁNH GIÁ KHÁCH HÀNG */}
-            {activeTab === 'reviews' && (
-              <div>
-                <div className="product-reviews-summary" style={{ display: 'flex', alignItems: 'center', gap: '40px', marginBottom: '35px', paddingBottom: '30px', borderBottom: '1.5px solid #e0f2fe', flexWrap: 'wrap' }}>
-                  
-                  {totalReviews > 0 && avgRating ? (
-                    <div className="review-score-box" style={{ textAlign: 'center', minWidth: '140px', padding: '20px', background: '#f0f9ff', borderRadius: '16px', border: '1px solid #bae6fd' }}>
-                      <div style={{ fontSize: '48px', fontWeight: '900', color: '#0284c7', lineHeight: '1' }}>{avgRating}</div>
-                      <div style={{ color: '#f59e0b', fontSize: '18px', margin: '8px 0' }}>
-                        {'★'.repeat(Math.round(Number(avgRating)))}{'☆'.repeat(5 - Math.round(Number(avgRating)))}
-                      </div>
-                      <div style={{ fontSize: '13px', color: '#64748b' }}>Dựa trên {totalReviews} đánh giá</div>
-                    </div>
-                  ) : (
-                    <div className="review-score-box" style={{ textAlign: 'center', minWidth: '140px', padding: '20px', background: '#f8fafc', borderRadius: '16px', border: '1.5px solid #e2e8f0' }}>
-                      <div style={{ fontSize: '40px', fontWeight: '900', color: '#94a3b8', lineHeight: '1' }}>0.0</div>
-                      <div style={{ color: '#cbd5e1', fontSize: '18px', margin: '8px 0' }}>
-                        ☆☆☆☆☆
-                      </div>
-                      <div style={{ fontSize: '13px', color: '#64748b' }}>Chưa có đánh giá</div>
-                    </div>
-                  )}
-
-                  <div className="review-bars-col" style={{ flex: 1, minWidth: '240px' }}>
-                    {[5, 4, 3, 2, 1].map(star => {
-                      const count = reviews.filter(r => Number(r.rating || 5) === star).length;
-                      const percent = totalReviews > 0 ? (count / totalReviews) * 100 : 0;
-                      return (
-                        <div key={star} style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '8px', fontSize: '13px', color: '#475569' }}>
-                          <span style={{ width: '45px', fontWeight: '700' }}>{star} sao</span>
-                          <div style={{ flex: 1, background: '#f1f5f9', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
-                            <div style={{ width: `${percent}%`, background: 'linear-gradient(90deg, #f59e0b, #fbbf24)', height: '100%', borderRadius: '4px', transition: 'width 0.3s ease' }}></div>
-                          </div>
-                          <span style={{ width: '25px', textAlign: 'right', fontWeight: '600' }}>{count}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-
-                  <div className="review-cta-col" style={{ textAlign: 'center' }}>
-                    <p style={{ fontSize: '13.5px', color: '#64748b', marginBottom: '12px' }}>Bạn đã trải nghiệm thiết bị này?</p>
-                    <button 
-                      onClick={() => {
-                        if (!user) { alert("Vui lòng đăng nhập để gửi đánh giá!"); router.push('/login'); return; }
-                        setShowReviewForm(!showReviewForm);
-                      }} 
-                      className="btn-card-action"
-                      style={{ padding: '12px 24px', fontSize: '14px' }}
-                    >
-                      {showReviewForm ? 'Hủy bỏ' : 'Viết Đánh Giá Của Bạn'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* FORM GỬI ĐÁNH GIÁ */}
-                {showReviewForm && (
-                  <form onSubmit={handleSubmitReview} style={{ background: '#f8fafc', padding: '25px', borderRadius: '16px', border: '1.5px solid #bae6fd', marginBottom: '35px' }}>
-                    <h4 style={{ margin: '0 0 16px 0', color: '#0c4a6e', fontSize: '16px', fontWeight: '800' }}>Gửi Nhận Xét & Đánh Giá Của Bạn</h4>
-                    
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '16px' }}>
-                      <span style={{ fontSize: '14px', fontWeight: '700', color: '#0c4a6e' }}>Đánh giá chất lượng:</span>
-                      <div style={{ display: 'flex', gap: '6px', fontSize: '26px', cursor: 'pointer' }} onMouseLeave={() => setHoverRating(0)}>
-                        {[1, 2, 3, 4, 5].map(star => (
-                          <i 
-                            key={star} 
-                            className={star <= (hoverRating || newRating) ? "fas fa-star" : "far fa-star"} 
-                            style={{ color: star <= (hoverRating || newRating) ? '#f59e0b' : '#cbd5e1' }}
-                            onClick={() => setNewRating(star)}
-                            onMouseEnter={() => setHoverRating(star)}
-                          ></i>
-                        ))}
-                      </div>
-                      <span style={{ fontSize: '13px', color: newRating > 0 ? '#0284c7' : '#94a3b8', fontWeight: '700' }}>
-                        {newRating === 0 ? 'Vui lòng chọn số sao' : `${newRating} Sao - Rất hài lòng`}
-                      </span>
-                    </div>
-
-                    <textarea 
-                      required 
-                      value={newComment} 
-                      onChange={e => setNewComment(e.target.value)} 
-                      placeholder="Hãy chia sẻ chi tiết trải nghiệm của bạn (chất lượng hình ảnh, độ mượt khi xem trên điện thoại, dịch vụ giao hàng...)" 
-                      style={{ width: '100%', height: '110px', padding: '14px', borderRadius: '10px', border: '1.5px solid #bae6fd', outline: 'none', fontSize: '14px', resize: 'vertical', marginBottom: '15px' }}
-                    ></textarea>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                      <label style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 16px', background: 'white', border: '1.5px solid #bae6fd', borderRadius: '8px', fontSize: '13px', color: '#0284c7', fontWeight: '700' }}>
-                        <i className="fas fa-camera"></i> {reviewImage ? 'Đã đính kèm ảnh' : 'Đính kèm hình ảnh'}
-                        <input type="file" accept="image/*" onChange={handleReviewImageUpload} style={{ display: 'none' }} />
-                      </label>
-
-                      <button type="submit" disabled={isSubmittingReview} className="btn-card-action" style={{ padding: '12px 28px', fontSize: '14px' }}>
-                        {isSubmittingReview ? 'ĐANG GỬI...' : 'HOÀN TẤT & ĐĂNG BÌNH LUẬN'}
-                      </button>
-                    </div>
-
-                    {reviewImage && (
-                      <div style={{ marginTop: '12px', position: 'relative', display: 'inline-block' }}>
-                        <img src={reviewImage} alt="Preview" style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #bae6fd' }} />
-                        <button type="button" onClick={() => setReviewImage('')} style={{ position: 'absolute', top: '-6px', right: '-6px', background: '#ef4444', color: 'white', border: 'none', borderRadius: '50%', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '12px' }}>&times;</button>
-                      </div>
-                    )}
-                  </form>
-                )}
-
-                {/* DANH SÁCH BÌNH LUẬN */}
-                <h4 style={{ fontSize: '17px', color: '#0c4a6e', fontWeight: '800', marginBottom: '20px' }}>
-                  Bình Luận Từ Khách Hàng
-                </h4>
-                
-                {reviews.length === 0 ? (
-                  <div style={{ color: '#64748b', fontStyle: 'italic', textAlign: 'center', padding: '30px', background: '#f8fafc', borderRadius: '12px' }}>
-                    Chưa có bài đánh giá nào cho sản phẩm này. Hãy là người đầu tiên trải nghiệm và để lại nhận xét nhé!
-                  </div>
-                ) : (
-                  reviews.map((r, index) => {
-                    const rName = r.customer_name || r.customer || r.username || 'Khách hàng';
-                    const rRating = Number(r.rating || 5);
-                    const rDate = r.createdAt ? new Date(r.createdAt).toLocaleDateString('vi-VN') : 'Mới đây';
-
-                    return (
-                      <div key={index} style={{ display: 'flex', gap: '16px', marginBottom: '25px', paddingBottom: '20px', borderBottom: '1px solid #f1f5f9' }}>
-                        <div style={{ width: '46px', height: '46px', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: 'white', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', fontSize: '17px', flexShrink: 0 }}>
-                          {rName.charAt(0).toUpperCase()}
-                        </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                            <span style={{ fontWeight: '800', fontSize: '14.5px', color: '#0f172a' }}>{rName}</span>
-                            <span style={{ fontSize: '11px', background: '#dcfce7', color: '#16a34a', padding: '2px 8px', borderRadius: '10px', fontWeight: '700' }}>
-                              <i className="fas fa-check-circle"></i> Đã mua tại CIOs Camera
-                            </span>
-                          </div>
-                          
-                          <div style={{ color: '#f59e0b', fontSize: '12.5px', marginBottom: '6px' }}>
-                             {'★'.repeat(rRating)}{'☆'.repeat(5 - rRating)}
-                          </div>
-                          
-                          <p style={{ fontSize: '14px', color: '#334155', lineHeight: '1.6', margin: '4px 0' }}>{r.comment || r.content}</p>
-                          
-                          {r.image && (
-                            <div style={{ marginTop: '10px' }}>
-                              <img src={r.image} alt="Review attachment" style={{ width: '90px', height: '90px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #bae6fd', cursor: 'pointer' }} onClick={() => window.open(r.image, '_blank')} />
-                            </div>
-                          )}
-
-                          <div style={{ fontSize: '11.5px', color: '#94a3b8', marginTop: '8px' }}>
-                            Đánh giá lúc {rDate}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 4. SẢN PHẨM TƯƠNG TỰ (GỢI Ý CÙNG DANH MỤC) */}
-        {relatedProducts.length > 0 && (
-          <div style={{ marginTop: '20px' }}>
-            <div className="section-header-modern">
-              <div className="section-title-modern">
-                <span className="title-accent"></span>
-                Sản Phẩm Tương Tự
-              </div>
-              <span style={{ fontSize: '13px', color: '#0284c7', fontWeight: '700' }}>
-                Cùng danh mục thiết bị
-              </span>
-            </div>
-
-            <div className="products-grid-modern">
-              {relatedProducts.map((p) => (
-                <div className="product-card-modern" key={p._id || p.id}>
-                  {isSaleDay && saleDiscount > 0 && <div className="card-badge-discount">-{saleDiscount}%</div>}
-                  
-                  <div className="card-img-wrapper">
-                    <Link href={`/product/${p._id || p.id}`}>
-                      <img src={p.image} alt={p.name} />
-                    </Link>
-                  </div>
-                  
-                  <div className="card-info-content">
-                    <Link href={`/product/${p._id || p.id}`}>
-                      <h3 className="card-product-title">{p.name}</h3>
-                    </Link>
-                    
-                    <div className="card-price-container">
-                      {isSaleDay && saleDiscount > 0 ? (
-                        <>
-                          <span className="current-price">
-                            {(Number(p.price) * (1 - saleDiscount / 100)).toLocaleString('vi-VN')} đ
-                          </span>
-                          <span className="old-price">
-                            {Number(p.price).toLocaleString('vi-VN')} đ
-                          </span>
-                        </>
-                      ) : (
-                        <span className="current-price">
-                          {Number(p.price).toLocaleString('vi-VN')} đ
-                        </span>
-                      )}
-                    </div>
-                    
-                    <div className="card-stock-label">
-                      <i className="fas fa-check-circle"></i> Sẵn hàng: {p.quantity !== undefined && p.quantity !== null ? p.quantity : 0} cái
-                    </div>
-
-                    <Link href={`/product/${p._id || p.id}`} className="btn-card-action" style={{ textDecoration: 'none' }}>
-                      <i className="fas fa-eye"></i> Xem Chi Tiết
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* FLOATING BUTTONS */}
-      <FloatingActions />
-
-      {/* FOOTER */}
-      <Footer />
-
-      {/* MODAL PHÓNG TO HÌNH ẢNH TOÀN MÀN HÌNH (LIGHTBOX ZOOM) */}
-      {isZoomModalOpen && (
-        <div 
-          onClick={() => setIsZoomModalOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 99999,
-            background: 'rgba(12, 74, 110, 0.88)',
-            backdropFilter: 'blur(12px)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '25px',
-            animation: 'fadeIn 0.25s ease-out'
-          }}
-        >
-          {/* Nút đóng X */}
-          <button 
-            onClick={() => setIsZoomModalOpen(false)}
-            style={{
-              position: 'absolute',
-              top: '25px',
-              right: '25px',
-              background: 'rgba(255, 255, 255, 0.2)',
-              border: '1.5px solid rgba(255, 255, 255, 0.3)',
-              color: 'white',
-              width: '46px',
-              height: '46px',
-              borderRadius: '50%',
-              cursor: 'pointer',
-              fontSize: '24px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.2s',
-              zIndex: 10
-            }}
-            title="Đóng (ESC)"
-          >
-            &times;
-          </button>
-
-          {/* Tiêu đề & chỉ số ảnh */}
-          <div style={{ color: 'white', textAlign: 'center', marginBottom: '15px' }}>
-            <h3 style={{ margin: '0 0 6px 0', fontSize: '18px', fontWeight: '800', textShadow: '0 2px 8px rgba(0,0,0,0.4)' }}>
-              {product.name}
-            </h3>
-            <span style={{ fontSize: '13px', color: '#bae6fd' }}>
-              Ảnh {activeImageIndex + 1} / {productImages.length}
-            </span>
-          </div>
-
-          {/* Khung ảnh to */}
-          <div 
-            onClick={(e) => e.stopPropagation()} 
-            style={{ 
-              position: 'relative', 
-              maxWidth: '85vw', 
-              maxHeight: '70vh', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center',
-              background: '#ffffff',
-              padding: '20px',
-              borderRadius: '24px',
-              boxShadow: '0 25px 60px rgba(0, 0, 0, 0.4)',
-              border: '2px solid #bae6fd'
-            }}
-          >
-            <img 
-              src={currentMainImg} 
-              alt={product.name} 
-              style={{ 
-                maxWidth: '100%', 
-                maxHeight: '62vh', 
-                objectFit: 'contain', 
-                borderRadius: '12px'
-              }} 
-            />
-
-            {/* Nút lướt ảnh trái / phải trong modal */}
-            {productImages.length > 1 && (
-              <>
-                <button 
-                  onClick={handlePrevImg}
-                  style={{
-                    position: 'absolute',
-                    left: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: '#0284c7',
-                    border: '2px solid white',
-                    color: 'white',
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '50%',
-                    cursor: 'pointer',
-                    fontSize: '16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
-                    transition: 'all 0.2s',
-                    zIndex: 10
-                  }}
-                  title="Ảnh trước"
-                >
-                  <i className="fas fa-chevron-left"></i>
-                </button>
-                <button 
-                  onClick={handleNextImg}
-                  style={{
-                    position: 'absolute',
-                    right: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: '#0284c7',
-                    border: '2px solid white',
-                    color: 'white',
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '50%',
-                    cursor: 'pointer',
-                    fontSize: '16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
-                    transition: 'all 0.2s',
-                    zIndex: 10
-                  }}
-                  title="Ảnh kế tiếp"
-                >
-                  <i className="fas fa-chevron-right"></i>
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Dải Thumbnails trong Modal Zoom */}
-          {productImages.length > 1 && (
-            <div 
-              onClick={(e) => e.stopPropagation()}
-              style={{ display: 'flex', gap: '12px', marginTop: '22px', flexWrap: 'wrap', justifyContent: 'center' }}
-            >
-              {productImages.map((img, i) => (
-                <div 
-                  key={i}
-                  onClick={() => setActiveImageIndex(i)}
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    borderRadius: '12px',
-                    overflow: 'hidden',
-                    border: activeImageIndex === i ? '2.5px solid #38bdf8' : '2px solid rgba(255,255,255,0.3)',
-                    cursor: 'pointer',
-                    background: 'white',
-                    opacity: activeImageIndex === i ? 1 : 0.6,
-                    padding: '4px',
-                    transform: activeImageIndex === i ? 'scale(1.08)' : 'scale(1)',
-                    transition: 'all 0.25s ease'
-                  }}
-                >
-                  <img src={img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+    <ProductDetailShowroom
+      user={user}
+      onLogout={handleLogout}
+      product={product}
+      categoryName={categoryName}
+      productBrand={productBrand}
+      productType={productType}
+      currentPrice={currentPrice}
+      isSaleDay={isSaleDay}
+      saleDiscount={saleDiscount}
+      isFavorited={isFavorited}
+      onToggleFavorite={toggleFavorite}
+      productImages={productImages}
+      activeImageIndex={activeImageIndex}
+      setActiveImageIndex={setActiveImageIndex}
+      onPrevImg={handlePrevImg}
+      onNextImg={handleNextImg}
+      isZoomModalOpen={isZoomModalOpen}
+      setIsZoomModalOpen={setIsZoomModalOpen}
+      highlights={highlights}
+      specs={specs}
+      extraDesc={extraDesc}
+      giftLines={giftLines}
+      quantity={quantity}
+      onIncreaseQty={handleIncrease}
+      onDecreaseQty={handleDecrease}
+      onAddToCart={() => {
+        if (!user) {
+          alert('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng!');
+          router.push('/login');
+        } else {
+          addToCart(product, quantity, true);
+          alert(`🎉 Đã thêm ${quantity} sản phẩm vào giỏ hàng thành công!`);
+        }
+      }}
+      onBuyNow={() => {
+        if (!user) {
+          alert('Vui lòng đăng nhập để mua hàng!');
+          router.push('/login');
+        } else {
+          addToCart(product, quantity, false);
+          router.push('/cart');
+        }
+      }}
+      reviews={reviews}
+      totalReviews={totalReviews}
+      avgRating={avgRating}
+      showReviewForm={showReviewForm}
+      setShowReviewForm={setShowReviewForm}
+      newRating={newRating}
+      setNewRating={setNewRating}
+      hoverRating={hoverRating}
+      setHoverRating={setHoverRating}
+      newComment={newComment}
+      setNewComment={setNewComment}
+      reviewImage={reviewImage}
+      setReviewImage={setReviewImage}
+      onReviewImageUpload={handleReviewImageUpload}
+      onSubmitReview={handleSubmitReview}
+      isSubmittingReview={isSubmittingReview}
+      relatedProducts={relatedProducts}
+      onBackToHome={() => router.push('/')}
+      onRequireLogin={() => router.push('/login')}
+    />
   );
 }

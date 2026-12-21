@@ -9,6 +9,7 @@ import PWARegister from "./components/PWARegister";
 import SourceProtection from "./components/SourceProtection";
 import OfflineBanner from "./components/OfflineBanner";
 import SplashScreen from "./components/SplashScreen";
+import PageTransitionOverlay from "./components/PageTransitionOverlay";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin", "vietnamese"],
@@ -61,6 +62,7 @@ export default function RootLayout({
         {/* Bọc toàn bộ trang web bằng CartProvider */}
         <CartProvider>
           <SplashScreen />
+          <PageTransitionOverlay />
           <PWARegister />
           <SourceProtection />
           <OfflineBanner />
