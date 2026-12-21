@@ -34,6 +34,8 @@ interface HeroSlide {
   stats: { val: string; unit: string; label: string }[];
 }
 
+const SLIDE_DURATION_MS = 4500;
+
 const HERO_SLIDES: HeroSlide[] = [
   {
     id: "kbone",
@@ -42,7 +44,7 @@ const HERO_SLIDES: HeroSlide[] = [
     line1: "KBONE",
     line2: "H21P SMART",
     line3: "AI EDITION",
-    desc: "Phiên bản camera xoay 360° thế hệ mới tích hợp AI bám chuyển động thông minh, đàm thoại 2 chiều sắc nét và bảo vệ riêng tư một chạm.",
+    desc: "Camera xoay 360° thế hệ mới tích hợp AI bám chuyển động thông minh, đàm thoại 2 chiều sắc nét và bảo vệ riêng tư một chạm.",
     price: 520000,
     image: "/showcase/kbone-h21p.png",
     stats: [
@@ -166,38 +168,73 @@ export default function HomeHero3D({
   saleDiscount = 0,
 }: HomeHero3DProps) {
   const [slideIdx, setSlideIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [cycleTick, setCycleTick] = useState(0);
+  const heroRef = useRef<HTMLElement>(null);
+  const rafRef = useRef<number | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
 
+  // Preload toàn bộ ảnh Hero ngay khi mount -> chuyển slide tức thì 0ms không nháy
   useEffect(() => {
-    if (paused) return;
-    const t = setInterval(() => {
-      setSlideIdx((i) => (i + 1) % HERO_SLIDES.length);
-    }, 5800);
-    return () => clearInterval(t);
-  }, [paused]);
+    HERO_SLIDES.forEach((s) => {
+      const img = new window.Image();
+      img.src = s.image;
+    });
+  }, []);
+
+  // Tự động chuyển slide đều đặn mỗi 4.5 giây (KHÔNG bị kẹt pause khi chuột đang để trong Hero!)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+      setCycleTick((t) => t + 1);
+    }, SLIDE_DURATION_MS);
+    return () => window.clearInterval(timer);
+  }, [cycleTick]);
+
+  const goToSlide = (nextIndex: number) => {
+    setSlideIdx((nextIndex + HERO_SLIDES.length) % HERO_SLIDES.length);
+    setCycleTick((t) => t + 1);
+  };
+
+  // Zero-rerender GPU parallax bằng CSS variables (mượt 60fps tuyệt đối trên laptop!)
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const el = heroRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      el.style.setProperty("--hx", `${(nx * 16).toFixed(2)}px`);
+      el.style.setProperty("--hy", `${(ny * 10).toFixed(2)}px`);
+    });
+  };
+
+  const handleHeroMouseLeave = () => {
+    const el = heroRef.current;
+    if (!el) return;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    el.style.setProperty("--hx", "0px");
+    el.style.setProperty("--hy", "0px");
+  };
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   const slide = HERO_SLIDES[slideIdx];
   const prevSlide = HERO_SLIDES[(slideIdx - 1 + HERO_SLIDES.length) % HERO_SLIDES.length];
   const nextSlide = HERO_SLIDES[(slideIdx + 1) % HERO_SLIDES.length];
 
-  // Lấy đúng giá thực tế từ DB nếu có
   const matchedDbProd = products.find(
     (p) => String(p.id || p._id) === slide.productId
   );
   const livePrice = Number(matchedDbProd?.price || slide.price);
 
-  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setParallax({ x: nx * 18, y: ny * 12 });
-  };
-
   const scrollLineup = (dir: "left" | "right") => {
     if (!carouselRef.current) return;
-    const step = 320;
+    const step = 330;
     carouselRef.current.scrollBy({
       left: dir === "left" ? -step : step,
       behavior: "smooth",
@@ -216,42 +253,32 @@ export default function HomeHero3D({
 
   return (
     <>
-      {/* 1. SHOWROOM HERO CHUẨN VIDEO MẪU (VỪA KHÍT LAPTOP 1366x768) */}
+      {/* 1. SHOWROOM HERO CHUẨN VIDEO MẪU — TỰ CHUYỂN MƯỢT 4.5s + ZERO LAG */}
       <section
+        ref={heroRef}
         className="vf-hero"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => {
-          setPaused(false);
-          setParallax({ x: 0, y: 0 });
-        }}
         onMouseMove={handleHeroMouseMove}
+        onMouseLeave={handleHeroMouseLeave}
       >
-        {/* Ánh sáng vòm sâu & chữ Watermark đặc mịn phía sau (KHÔNG viền stroke) */}
+        {/* Nền chiều sâu + Watermark đặc mờ gradient */}
         <div className="vf-hero-bg" aria-hidden="true">
           <div className="vf-hero-glow" />
-          <div
-            className="vf-hero-watermark"
-            key={slide.watermark}
-            style={{
-              transform: `translate(calc(-50% + ${-parallax.x * 0.6}px), calc(-50% + ${-parallax.y * 0.4}px))`,
-            }}
-          >
+          <div className="vf-hero-watermark" key={`wm-${slide.id}`}>
             {slide.watermark}
           </div>
         </div>
 
         <div className="vf-container vf-hero-inner">
           <div className="vf-hero-main">
-            {/* Cột trái: Hình Camera tách nền sạch + 3 thông số dưới chân */}
+            {/* Cột trái: Sân khấu Camera bay nhẹ + 3 thông số phẳng */}
             <div className="vf-hero-visual-col">
-              <div className="vf-hero-product-stage" key={slide.id}>
+              <div className="vf-hero-product-stage" key={`stage-${slide.id}`}>
                 <div className="vf-hero-pedestal-shadow" />
                 <img
                   src={slide.image}
                   alt={`${slide.line1} ${slide.line2}`}
-                  style={{
-                    transform: `translate3d(${parallax.x * 0.5}px, ${parallax.y * 0.5}px, 0)`,
-                  }}
+                  className="vf-hero-camera-img"
+                  decoding="async"
                 />
               </div>
 
@@ -267,7 +294,7 @@ export default function HomeHero3D({
               </div>
             </div>
 
-            {/* Cột phải: Tiêu đề 3 tầng + Giá niêm yết + 2 Nút sắc gọn */}
+            {/* Cột phải: Tiêu đề 3 tầng + Giá niêm yết + 2 nút sắc nét */}
             <div className="vf-hero-copy-col" key={`copy-${slide.id}`}>
               <h1 className="vf-hero-title">
                 <span>{slide.line1}</span>
@@ -308,14 +335,12 @@ export default function HomeHero3D({
             </div>
           </div>
 
-          {/* Thanh điều hướng dưới đáy Hero y hệt giây 00:01.333 trong video */}
+          {/* Thanh điều hướng slide + thanh tiến trình tự chuyển mượt mà */}
           <div className="vf-hero-bottom-nav">
             <button
               type="button"
               className="vf-slide-nav-btn"
-              onClick={() =>
-                setSlideIdx((slideIdx - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-              }
+              onClick={() => goToSlide(slideIdx - 1)}
             >
               <ChevronLeft size={15} />
               <span>{prevSlide.line1} {prevSlide.line2}</span>
@@ -327,16 +352,23 @@ export default function HomeHero3D({
                   key={s.id}
                   type="button"
                   className={`vf-slide-dot ${idx === slideIdx ? "is-active" : ""}`}
-                  onClick={() => setSlideIdx(idx)}
+                  onClick={() => goToSlide(idx)}
                   aria-label={s.line2}
-                />
+                >
+                  {idx === slideIdx && (
+                    <span
+                      key={`prog-${cycleTick}-${idx}`}
+                      className="vf-slide-dot-progress"
+                    />
+                  )}
+                </button>
               ))}
             </div>
 
             <button
               type="button"
               className="vf-slide-nav-btn"
-              onClick={() => setSlideIdx((slideIdx + 1) % HERO_SLIDES.length)}
+              onClick={() => goToSlide(slideIdx + 1)}
             >
               <span>{nextSlide.line1} {nextSlide.line2}</span>
               <ChevronRight size={15} />
@@ -345,7 +377,7 @@ export default function HomeHero3D({
         </div>
       </section>
 
-      {/* 2. BANNER ƯU ĐÃI ĐẶC BIỆT (GIỐNG HỆT GIÂY 00:09.333 TRONG VIDEO) */}
+      {/* 2. BANNER ƯU ĐÃI ĐẶC BIỆT (GIỐNG GIÂY 00:09.333 TRONG VIDEO) */}
       <section className="vf-promo-showcase">
         <div className="vf-container">
           <div className="vf-promo-card">
@@ -379,13 +411,14 @@ export default function HomeHero3D({
               <img
                 src={resolveCutoutImage("/uploads/14.jpg")}
                 alt="Camera PTZ AI Ngoài Trời"
+                loading="lazy"
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. CAROUSEL "DÒNG CAMERA NỔI BẬT" CÓ WATERMARK TRONG THẺ (GIỐNG GIÂY 00:11.333) */}
+      {/* 3. CAROUSEL "DÒNG THIẾT BỊ NỔI BẬT" (GIỐNG GIÂY 00:10 – 00:12) */}
       <section className="vf-lineup-section">
         <div className="vf-container">
           <div className="vf-lineup-header">
@@ -438,7 +471,7 @@ export default function HomeHero3D({
                   </div>
 
                   <div className="vf-lineup-img-wrap">
-                    <img src={item.image} alt={item.name} loading="lazy" />
+                    <img src={item.image} alt={item.name} loading="lazy" decoding="async" />
                   </div>
 
                   <div className="vf-lineup-bottom">

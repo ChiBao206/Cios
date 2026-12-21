@@ -10,15 +10,26 @@ export default function PageTransitionOverlay() {
   const [active, setActive] = useState(false);
 
   useEffect(() => {
-    // Bỏ qua trang admin để thao tác quản trị tức thì
     if (pathname?.startsWith("/admin")) {
       prevPathRef.current = pathname;
       setActive(false);
       return;
     }
 
+    // Lần đầu mở web trong phiên: chạy intro ngắn gọn mượt như giây 00:00 video mẫu
     if (prevPathRef.current === null) {
       prevPathRef.current = pathname;
+      try {
+        if (!sessionStorage.getItem("cios_intro_played")) {
+          sessionStorage.setItem("cios_intro_played", "1");
+          setAnimKey(1);
+          setActive(true);
+          const t = window.setTimeout(() => setActive(false), 620);
+          return () => window.clearTimeout(t);
+        }
+      } catch {
+        // ignore storage errors
+      }
       return;
     }
 
@@ -26,10 +37,10 @@ export default function PageTransitionOverlay() {
       prevPathRef.current = pathname;
       setAnimKey((k) => k + 1);
       setActive(true);
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         setActive(false);
-      }, 780);
-      return () => clearTimeout(timer);
+      }, 540);
+      return () => window.clearTimeout(timer);
     }
   }, [pathname]);
 
@@ -37,8 +48,8 @@ export default function PageTransitionOverlay() {
 
   return (
     <div key={animKey} className="vf-page-wipe" aria-hidden="true">
-      <div className="vf-wipe-layer vf-wipe-accent" />
-      <div className="vf-wipe-layer vf-wipe-dark">
+      <div className="vf-wipe-beam" />
+      <div className="vf-wipe-curtain">
         <div className="vf-wipe-emblem">
           <img src="/showcase/kbone-h21p.png" alt="" />
           <span>CIOs SECURITY</span>

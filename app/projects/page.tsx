@@ -103,7 +103,7 @@ export default function ProjectsPage() {
       <section className="vf-about-hero">
         <div
           className="vf-about-hero-bg"
-          style={{ backgroundImage: 'url("/uploads/dongsgn1.JPG")' }}
+          style={{ backgroundImage: 'url("/uploads/kalbi1.JPG")' }}
         />
         <div className="vf-about-hero-overlay" />
         <div className="vf-container vf-about-hero-inner">

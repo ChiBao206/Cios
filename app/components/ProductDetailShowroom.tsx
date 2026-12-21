@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -122,7 +122,56 @@ export default function ProductDetailShowroom({
 }: ProductDetailShowroomProps) {
   const [bundleIdx, setBundleIdx] = useState(0);
   const [activeAnchor, setActiveAnchor] = useState("highlights");
+  const pdpRootRef = useRef<HTMLDivElement>(null);
   const [consultOpen, setConsultOpen] = useState(false);
+
+  // Live Scroll-Spy cho Sticky Sub-Nav + Scroll-Reveal mượt như video mẫu (giây 00:05 – 00:07)
+  useEffect(() => {
+    const root = pdpRootRef.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+
+    const sectionIds = ["highlights", "overview", "specs", "reviews", "related"];
+    const sectionEls = sectionIds
+      .map((id) => document.getElementById(`pdp-${id}`))
+      .filter((el): el is HTMLElement => Boolean(el));
+
+    const spyObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target?.id) {
+          setActiveAnchor(visible[0].target.id.replace("pdp-", ""));
+        }
+      },
+      { rootMargin: "-25% 0px -55% 0px", threshold: [0.1, 0.35, 0.6] }
+    );
+    sectionEls.forEach((el) => spyObserver.observe(el));
+
+    const revealEls = Array.from(root.querySelectorAll<HTMLElement>("[data-vf-reveal]"));
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -24px 0px" }
+    );
+    revealEls.forEach((el) => revealObserver.observe(el));
+
+    const safety = window.setTimeout(() => {
+      revealEls.forEach((el) => el.classList.add("is-visible"));
+    }, 1400);
+
+    return () => {
+      spyObserver.disconnect();
+      revealObserver.disconnect();
+      window.clearTimeout(safety);
+    };
+  }, [product?.id, product?._id]);
   const [consultForm, setConsultForm] = useState({
     name: user?.username || "",
     phone: user?.phone || "",
@@ -193,7 +242,7 @@ export default function ProductDetailShowroom({
   };
 
   return (
-    <div className="vf-dark-page">
+    <div ref={pdpRootRef} className="vf-dark-page">
       <Header user={user} onLogout={onLogout} />
 
       {/* 1. SHOWROOM CONFIGURATOR HERO (GIỐNG GIÂY 00:03.333 & 00:39.333 TRONG VIDEO) */}
@@ -302,7 +351,7 @@ export default function ProductDetailShowroom({
               <div className="vf-config-head">
                 <div className="vf-config-badges">
                   <span className="vf-sku-pill">
-                    SKU {String(product._id || product.id).slice(-6).toUpperCase()}
+                    SKU {String(product.id || product._id).slice(-6).toUpperCase()}
                   </span>
                   {isSaleDay && saleDiscount > 0 && (
                     <span className="vf-sale-pill">-{saleDiscount}% HÔM NAY</span>
@@ -488,32 +537,35 @@ export default function ProductDetailShowroom({
 
           <div className="vf-zigzag-list">
             {highlights.map((h, idx) => {
-              const candidateRaw =
+              const primaryCutout = resolveCutoutImage(product.image);
+              const candidateRaw = idx === 0 ? product.image : productImages[idx] || "";
+              const resolvedCandidate = candidateRaw ? resolveCutoutImage(candidateRaw) : "";
+              const isValidDistinct =
                 idx === 0
-                  ? product.image
-                  : productImages[idx % productImages.length] || product.image;
-              const resolvedCandidate = resolveCutoutImage(candidateRaw);
-              // Nếu ảnh phụ là ảnh studio chưa tách nền thì ưu tiên dùng cutout sản phẩm chính để không bị ô trắng
-              const imgForRow =
-                isCutoutPath(resolvedCandidate) ||
-                candidateRaw.includes("dongsgn") ||
-                candidateRaw.includes("kalbi") ||
-                candidateRaw.includes("oocl") ||
-                candidateRaw.includes("photobooth") ||
-                candidateRaw.includes("hocmon") ||
-                candidateRaw.includes("_ports") ||
-                candidateRaw.includes("_bracket") ||
-                candidateRaw.includes("_scene")
-                  ? resolvedCandidate
-                  : resolveCutoutImage(product.image);
-              const isCut = isCutoutPath(imgForRow);
+                  ? true
+                  : Boolean(
+                      resolvedCandidate &&
+                        resolvedCandidate !== primaryCutout &&
+                        isCutoutPath(resolvedCandidate)
+                    );
+              const imgForRow = isValidDistinct ? resolvedCandidate : primaryCutout;
+              const angleClass =
+                !isValidDistinct && idx === 1
+                  ? "is-angle-zoom"
+                  : !isValidDistinct && idx === 2
+                  ? "is-angle-tilt"
+                  : !isValidDistinct && idx === 3
+                  ? "is-angle-glow"
+                  : "";
               return (
                 <div
                   key={idx}
+                  data-vf-reveal
                   className={`vf-zigzag-row ${idx % 2 === 1 ? "is-reversed" : ""}`}
                 >
-                  <div className={`vf-zigzag-media ${isCut ? "is-cutout" : "is-scene"}`}>
-                    <img src={imgForRow} alt={h.title} loading="lazy" />
+                  <div className={`vf-zigzag-media is-cutout ${angleClass}`}>
+                    <span className="vf-zigzag-bg-mark" aria-hidden="true">0{idx + 1}</span>
+                    <img src={imgForRow} alt={h.title} loading="lazy" decoding="async" />
                   </div>
                   <div className="vf-zigzag-copy">
                     <span className="vf-zigzag-num">0{idx + 1}</span>

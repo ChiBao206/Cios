@@ -7927,23 +7927,24 @@ body {
    Tối ưu chuẩn laptop 1366x768, Desktop 1920px, Tablet & Mobile
    ========================================================= */
 
-/* ---- DIAGONAL PAGE WIPE TRANSITION (GIỐNG GIÂY 00:00, 00:08, 00:34, 00:38) ---- */
-@keyframes vfWipeAccent {
-  0% { transform: translateX(108%) skewX(-14deg); }
-  42% { transform: translateX(-6%) skewX(-14deg); }
-  100% { transform: translateX(-118%) skewX(-14deg); }
+/* ---- CINEMATIC DARK STUDIO PAGE TRANSITION (GIỐNG 100% GIÂY 00:00, 00:03, 00:08, 00:34, 00:38) ---- */
+@keyframes vfCurtainReveal {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  58% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -18px, 0); }
 }
 
-@keyframes vfWipeDark {
-  0% { transform: translateX(116%) skewX(-14deg); }
-  38%, 56% { transform: translateX(-6%) skewX(-14deg); }
-  100% { transform: translateX(-118%) skewX(-14deg); }
+@keyframes vfBeamSweep {
+  0% { transform: scaleX(0); opacity: 1; }
+  70% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
 }
 
-@keyframes vfEmblemPop {
-  0%, 20% { opacity: 0; transform: skewX(14deg) scale(0.9); }
-  45%, 62% { opacity: 1; transform: skewX(14deg) scale(1); }
-  85%, 100% { opacity: 0; transform: skewX(14deg) scale(1.04); }
+@keyframes vfEmblemGlide {
+  0% { opacity: 0; transform: translate3d(-26px, 0, 0) scale(0.95); }
+  30% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  72% { opacity: 1; transform: translate3d(14px, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(38px, 0, 0) scale(1.03); }
 }
 
 .vf-page-wipe {
@@ -7954,26 +7955,28 @@ body {
   overflow: hidden;
 }
 
-.vf-wipe-layer {
+.vf-wipe-beam {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 2;
+  background: linear-gradient(90deg, #0ea5e9 0%, #7dd3fc 65%, #ffffff 100%);
+  transform-origin: left center;
+  will-change: transform, opacity;
+  animation: vfBeamSweep 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vf-wipe-curtain {
   position: absolute;
-  top: -10%;
-  bottom: -10%;
-  left: -18%;
-  right: -18%;
-  will-change: transform;
-}
-
-.vf-wipe-accent {
-  background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%);
-  animation: vfWipeAccent 0.72s cubic-bezier(0.76, 0, 0.24, 1) forwards;
-}
-
-.vf-wipe-dark {
-  background: radial-gradient(circle at 50% 50%, #082038 0%, #030b14 75%);
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, #071b30 0%, #030a12 72%);
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: vfWipeDark 0.76s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+  will-change: transform, opacity;
+  animation: vfCurtainReveal 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .vf-wipe-emblem {
@@ -7981,21 +7984,21 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  animation: vfEmblemPop 0.76s ease forwards;
+  will-change: transform, opacity;
+  animation: vfEmblemGlide 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .vf-wipe-emblem img {
-  width: 84px;
-  height: 84px;
+  width: 96px;
+  height: 96px;
   object-fit: contain;
-  filter: drop-shadow(0 12px 24px rgba(56, 189, 248, 0.35));
 }
 
 .vf-wipe-emblem span {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.24em;
-  color: #7dd3fc;
+  letter-spacing: 0.28em;
+  color: rgba(125, 211, 252, 0.85);
 }
 
 /* ---- COMPACT FLOATING DOCK (KHÔNG BAO GIỜ ĐÈ LÊN NỘI DUNG!) ---- */
@@ -8184,30 +8187,42 @@ body {
   transform: translateY(-2px);
 }
 
-/* ---- HOMEPAGE HERO CHUẨN VIDEO (VỪA KHÍT MÀN LAPTOP 1366x768) ---- */
+/* ---- HOMEPAGE HERO CHUẨN VIDEO (VỪA KHÍT MÀN LAPTOP 1366x768, MƯỢT 60FPS) ---- */
 @keyframes vfHeroProductIn {
-  0% { opacity: 0; transform: translateX(-22px) scale(0.96); }
-  100% { opacity: 1; transform: translateX(0) scale(1); }
+  0% { opacity: 0; transform: translate3d(-34px, 0, 0) scale(0.95); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes vfCameraFloat {
+  0%, 100% { transform: translate3d(var(--hx, 0px), var(--hy, 0px), 0); }
+  50% { transform: translate3d(var(--hx, 0px), calc(var(--hy, 0px) - 7px), 0); }
 }
 
 @keyframes vfHeroCopyIn {
-  0% { opacity: 0; transform: translateY(16px); }
-  100% { opacity: 1; transform: translateY(0); }
+  0% { opacity: 0; transform: translate3d(0, 18px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes vfWatermarkFade {
-  0% { opacity: 0; filter: blur(6px); }
-  100% { opacity: 1; filter: blur(0); }
+  0% { opacity: 0; transform: translate3d(-50%, -46%, 0) scale(0.96); }
+  100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+}
+
+@keyframes vfDotProgress {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
 }
 
 .vf-hero {
+  --hx: 0px;
+  --hy: 0px;
   position: relative;
   min-height: clamp(510px, calc(100vh - 60px), 690px);
   display: flex;
   align-items: stretch;
   background:
-    radial-gradient(circle at 34% 48%, rgba(14, 165, 233, 0.22) 0%, rgba(7, 24, 42, 0.5) 42%, transparent 70%),
-    linear-gradient(180deg, #040e1a 0%, #06182b 58%, #040d17 100%);
+    radial-gradient(circle at 33% 46%, rgba(14, 165, 233, 0.22) 0%, rgba(7, 24, 42, 0.45) 42%, transparent 70%),
+    linear-gradient(180deg, #030a13 0%, #051628 58%, #040d17 100%);
   border-bottom: 1px solid rgba(148, 197, 255, 0.11);
   overflow: hidden;
 }
@@ -8227,15 +8242,14 @@ body {
   height: 440px;
   transform: translateX(-50%);
   background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, transparent 70%);
-  filter: blur(36px);
 }
 
-/* SOLID GRADIENT WATERMARK MỜ MỊN NHƯ VIDEO (KHÔNG DÙNG VIỀN STROKE) */
+/* SOLID GRADIENT WATERMARK MỜ MỊN NHƯ VIDEO (GPU-ONLY, ZERO BLUR LAG) */
 .vf-hero-watermark {
   position: absolute;
   top: 44%;
   left: 46%;
-  transform: translate(-50%, -50%);
+  transform: translate3d(calc(-50% - var(--hx) * 0.55), calc(-50% - var(--hy) * 0.4), 0);
   font-size: clamp(110px, 19vw, 270px);
   font-weight: 900;
   letter-spacing: -0.02em;
@@ -8246,7 +8260,8 @@ body {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   user-select: none;
-  animation: vfWatermarkFade 0.6s ease both;
+  will-change: transform, opacity;
+  animation: vfWatermarkFade 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .vf-hero-inner {
@@ -8279,6 +8294,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  will-change: transform, opacity;
   animation: vfHeroProductIn 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -8290,19 +8306,18 @@ body {
   width: 240px;
   height: 30px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, rgba(14, 165, 233, 0.16) 55%, transparent 76%);
-  filter: blur(8px);
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, rgba(14, 165, 233, 0.18) 55%, transparent 76%);
 }
 
-.vf-hero-product-stage img {
+.vf-hero-product-stage img.vf-hero-camera-img {
   position: relative;
   z-index: 2;
   max-height: 100%;
   width: auto;
   max-width: 82%;
   object-fit: contain;
-  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.6));
-  transition: transform 0.25s ease-out;
+  will-change: transform;
+  animation: vfCameraFloat 5.2s ease-in-out infinite;
 }
 
 .vf-hero-quick-stats {
@@ -8465,18 +8480,30 @@ body {
 }
 
 .vf-slide-dot {
+  position: relative;
   width: 22px;
-  height: 3px;
+  height: 3.5px;
+  padding: 0;
   border-radius: 999px;
   border: none;
   background: rgba(148, 197, 255, 0.22);
+  overflow: hidden;
   cursor: pointer;
-  transition: width 0.28s ease, background 0.28s ease;
+  transition: width 0.28s ease;
 }
 
 .vf-slide-dot.is-active {
-  width: 38px;
+  width: 44px;
+  background: rgba(148, 197, 255, 0.22);
+}
+
+.vf-slide-dot-progress {
+  position: absolute;
+  inset: 0;
   background: #38bdf8;
+  transform-origin: left center;
+  will-change: transform;
+  animation: vfDotProgress 4.5s linear forwards;
 }
 
 /* ---- BANNER ƯU ĐÃI NGANG (GIÂY 00:09.333) ---- */
@@ -8836,12 +8863,12 @@ body {
   max-width: 84%;
   max-height: 84%;
   object-fit: contain;
-  filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.55));
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
 }
 
 .vf-prod-card:hover .vf-prod-img-link img {
-  transform: translateY(-6px) scale(1.07);
+  transform: translate3d(0, -6px, 0) scale(1.06);
 }
 
 .vf-prod-quick-bar {
@@ -9252,8 +9279,8 @@ body {
 }
 
 .vf-pdp-main-visual.is-cutout {
-  background: radial-gradient(circle at 50% 54%, rgba(14, 165, 233, 0.18) 0%, rgba(7, 22, 38, 0.35) 70%);
-  border: 1px solid rgba(148, 197, 255, 0.12);
+  background: radial-gradient(circle at 50% 56%, rgba(14, 165, 233, 0.2) 0%, rgba(4, 13, 23, 0) 68%);
+  border: none;
 }
 
 .vf-pdp-main-visual.is-framed {
@@ -9264,22 +9291,21 @@ body {
 
 .vf-pdp-floor-glow {
   position: absolute;
-  bottom: 22px;
-  width: 240px;
+  bottom: 18px;
+  width: 260px;
   height: 32px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.34) 0%, transparent 72%);
-  filter: blur(10px);
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.28) 0%, transparent 72%);
 }
 
 .vf-pdp-main-visual img {
   position: relative;
   z-index: 2;
-  max-height: 84%;
-  max-width: 84%;
+  max-height: 88%;
+  max-width: 88%;
   object-fit: contain;
   border-radius: 10px;
-  filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.6));
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .vf-pdp-nav {
@@ -10637,4 +10663,164 @@ body {
   }
   .vf-slide-nav-btn span { display: none; }
   .vf-promo-card { padding: 24px 20px; }
+}
+
+/* =========================================================
+   10. 60FPS GPU ZERO-LAG & VIDEO-EXACT POLISH
+   ========================================================= */
+
+/* Bỏ thanh trust-bar trùng lặp để bố cục nối liền như video mẫu:
+   Hero -> Promo -> Dòng nổi bật -> Danh mục -> Dự toán -> Vì sao chọn -> Dự án -> Form */
+.cios-editorial-home .trust-bar {
+  display: none;
+}
+
+/* Header tối giản tinh tế như giây 00:01 video mẫu */
+.cios-editorial-home .site-header,
+.vf-dark-page .site-header {
+  background: rgba(3, 10, 18, 0.92) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(148, 197, 255, 0.1);
+  box-shadow: none;
+}
+
+.cios-editorial-home .nav-item-link,
+.vf-dark-page .nav-item-link {
+  background: transparent;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #94a3b8;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.cios-editorial-home .nav-item-link:hover,
+.cios-editorial-home .nav-item-link.active,
+.vf-dark-page .nav-item-link:hover,
+.vf-dark-page .nav-item-link.active {
+  color: #ffffff;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+/* Danh mục sản phẩm 3 cột rộng thoáng trên Desktop (giống giây 00:13 – 00:16 & 00:35 – 00:37) */
+@media (min-width: 1120px) {
+  .cios-editorial-home .content-col .products-grid-modern {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+  }
+}
+
+/* Bộ chọn 6 mẫu thiết bị trực quan trong bảng Dự toán chi phí (giống giây 00:17 – 00:20) */
+.ed-space-grid-6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+.ed-space-grid-6 .ed-space-card {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 10px;
+  gap: 8px;
+}
+
+.ed-space-grid-6 .ed-space-thumb {
+  width: 68px;
+  height: 68px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 72%);
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.ed-space-grid-6 .ed-space-info strong {
+  font-size: 12.5px;
+}
+
+.ed-space-grid-6 .ed-space-info span {
+  font-size: 11px;
+}
+
+@media (max-width: 768px) {
+  .ed-space-grid-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Scroll-Reveal mượt 60fps trên trang Chi tiết sản phẩm & Dự án */
+[data-vf-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+[data-vf-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Loại bỏ backdrop-filter & filter nặng ở các block cuộn để đạt 60fps mượt tuyệt đối */
+.vf-pdp-config-panel,
+.vf-promo-visual img,
+.vf-lineup-img-wrap img,
+.vf-consult-showcase img {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
+}
+
+.vf-pdp-config-panel {
+  background: #071626 !important;
+}
+
+.ed-section,
+.vf-pdp-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 640px;
+}
+
+/* Banner trang Dự án đậm sâu sang trọng, làm nổi bật chữ trắng như giây 00:27 video */
+.vf-about-hero-overlay {
+  background: linear-gradient(
+    90deg,
+    rgba(3, 10, 18, 0.94) 0%,
+    rgba(4, 15, 28, 0.84) 55%,
+    rgba(4, 13, 23, 0.68) 100%
+  ) !important;
+}
+
+/* Studio góc chụp đa dạng cho các mục Điểm nổi bật PDP */
+.vf-zigzag-media {
+  position: relative;
+}
+
+.vf-zigzag-bg-mark {
+  position: absolute;
+  top: 12px;
+  right: 22px;
+  font-size: 86px;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(56, 189, 248, 0.07);
+  pointer-events: none;
+  user-select: none;
+}
+
+.vf-zigzag-media.is-angle-zoom {
+  background: radial-gradient(circle at 38% 45%, rgba(56, 189, 248, 0.24) 0%, #051220 72%) !important;
+}
+.vf-zigzag-media.is-angle-zoom img {
+  transform: scale(1.16);
+}
+.vf-zigzag-media.is-angle-tilt {
+  background: radial-gradient(circle at 65% 50%, rgba(14, 165, 233, 0.22) 0%, #040f1c 72%) !important;
+}
+.vf-zigzag-media.is-angle-tilt img {
+  transform: scale(1.06) rotate(-5deg);
+}
+.vf-zigzag-media.is-angle-glow {
+  background: radial-gradient(circle at 50% 72%, rgba(56, 189, 248, 0.28) 0%, #051322 72%) !important;
 }
