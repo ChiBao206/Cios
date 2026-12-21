@@ -171,7 +171,7 @@ const TESTIMONIALS = [
     name: "Anh Hoàng Nam",
     role: "Giám đốc Kho vận — KCN Tân Bình",
     comment:
-      "Hệ thống 24 mắt Hikvision ngoài trời hoạt động ổn định suốt mùa mưa. Cảnh báo AI phát hiện người ban đêm chính xác, xuất hóa đơn VAT và hỗ trợ kỹ thuật rất chuyên nghiệp.",
+      "Hệ thống 24 camera Hikvision ngoài trời hoạt động ổn định suốt mùa mưa. Cảnh báo AI phát hiện người ban đêm chính xác, xuất hóa đơn VAT và hỗ trợ kỹ thuật rất chuyên nghiệp.",
     projectTag: "Kho Xưởng IP67",
   },
 ];
@@ -232,7 +232,7 @@ export default function HomeShowcaseSections({
   const hardwareCost = selectedSpace.unitPrice * camCount;
   const storageCost = selectedStorage.extraPerCam * camCount;
   const rawInstallCost = selectedSpace.installPerCam * camCount;
-  // Miễn phí 100% công lắp nội thành cho đơn từ 4 mắt trở lên
+  // Miễn phí 50% công lắp nội thành cho đơn từ 4 camera trở lên
   const comboDiscount = camCount >= 4 ? Math.round(rawInstallCost * 0.5) : 0;
   const totalEstimated = hardwareCost + storageCost + rawInstallCost - comboDiscount;
 
@@ -302,12 +302,12 @@ export default function HomeShowcaseSections({
               </h2>
             </div>
             <p className="ed-header-note">
-              Chọn không gian thực tế và kéo thanh trượt số lượng mắt camera để nhận bảng ước tính trọn gói minh bạch ngay lập tức.
+              Chọn không gian thực tế và kéo thanh trượt số lượng camera để nhận bảng ước tính trọn gói minh bạch ngay lập tức.
             </p>
           </div>
 
           <div className="ed-estimator-grid">
-            {/* Cột trái: Chọn không gian + Thanh trượt số mắt + Lưu trữ */}
+            {/* Cột trái: Chọn không gian + Thanh trượt số lượng camera + Lưu trữ */}
             <div className="ed-estimator-controls">
               <div className="ed-control-block">
                 <label className="ed-control-label">1. Chọn dòng thiết bị &amp; không gian lắp đặt</label>
@@ -334,25 +334,47 @@ export default function HomeShowcaseSections({
               <div className="ed-control-block">
                 <div className="ed-slider-head">
                   <label className="ed-control-label" htmlFor="ed-cam-range">
-                    2. Số lượng mắt camera
+                    2. Số lượng camera
                   </label>
-                  <strong className="ed-slider-val">{camCount} mắt</strong>
+                  <strong className="ed-slider-val">{camCount} camera</strong>
                 </div>
-                <input
-                  id="ed-cam-range"
-                  type="range"
-                  min={1}
-                  max={16}
-                  step={1}
-                  value={camCount}
-                  onChange={(e) => setCamCount(Number(e.target.value))}
-                  className="ed-range-slider"
-                />
-                <div className="ed-range-ticks">
-                  <span>1 mắt</span>
-                  <span>4 mắt</span>
-                  <span>8 mắt</span>
-                  <span>16 mắt</span>
+                <div className="ed-range-wrap">
+                  <input
+                    id="ed-cam-range"
+                    type="range"
+                    min={1}
+                    max={16}
+                    step={1}
+                    value={camCount}
+                    onChange={(e) => setCamCount(Number(e.target.value))}
+                    className="ed-range-slider"
+                    style={
+                      {
+                        "--range-ratio": (camCount - 1) / 15,
+                      } as React.CSSProperties
+                    }
+                  />
+                  <div className="ed-range-ticks" role="group" aria-label="Mốc số lượng camera">
+                    {[1, 4, 8, 12, 16].map((tick) => {
+                      const ratio = (tick - 1) / 15;
+                      const alignClass =
+                        tick === 1 ? "is-first" : tick === 16 ? "is-last" : "is-mid";
+                      return (
+                        <button
+                          key={tick}
+                          type="button"
+                          onClick={() => setCamCount(tick)}
+                          className={`ed-range-tick ${alignClass} ${camCount === tick ? "is-active" : ""}`}
+                          style={{ "--tick-ratio": ratio } as React.CSSProperties}
+                        >
+                          <span className="ed-range-tick-mark" aria-hidden="true" />
+                          <span className="ed-range-tick-label">
+                            {tick} <span className="ed-range-tick-unit">camera</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
@@ -391,7 +413,7 @@ export default function HomeShowcaseSections({
 
               <div className="ed-result-breakdown">
                 <div className="ed-break-row">
-                  <span>Thiết bị ({camCount} mắt chính hãng)</span>
+                  <span>Thiết bị ({camCount} camera chính hãng)</span>
                   <strong>{hardwareCost.toLocaleString("vi-VN")} ₫</strong>
                 </div>
                 <div className="ed-break-row">
@@ -405,7 +427,7 @@ export default function HomeShowcaseSections({
                 {comboDiscount > 0 && (
                   <div className="ed-break-row is-saving">
                     <span>
-                      <Check size={13} /> Ưu đãi combo từ 4 mắt (-50% công lắp)
+                      <Check size={13} /> Ưu đãi combo từ 4 camera (-50% công lắp)
                     </span>
                     <strong>-{comboDiscount.toLocaleString("vi-VN")} ₫</strong>
                   </div>
@@ -666,7 +688,7 @@ export default function HomeShowcaseSections({
 
                 <textarea
                   rows={3}
-                  placeholder="Ghi chú thêm (số lượng mắt dự kiến, khu vực quận/huyện...)"
+                  placeholder="Ghi chú thêm (số lượng camera dự kiến, khu vực quận/huyện...)"
                   value={leadForm.note}
                   onChange={(e) => setLeadForm({ ...leadForm, note: e.target.value })}
                 />
