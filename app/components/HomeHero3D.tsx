@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight, ArrowUpRight, Bot, ShieldCheck, Sparkles } from "lucide-react";
 import AndroidApkLink from "./AndroidApkLink";
 
 interface FeaturedProduct {
@@ -20,62 +21,124 @@ interface HomeHero3DProps {
   saleDiscount?: number;
 }
 
+interface FlagshipModel {
+  key: string;
+  indexLabel: string;
+  shortName: string;
+  fullName: string;
+  category: string;
+  watermark: string;
+  image: string;
+  productId: string;
+  summary: string;
+  specs: { label: string; value: string }[];
+}
+
+const FLAGSHIP_MODELS: FlagshipModel[] = [
+  {
+    key: "imou-ranger2",
+    indexLabel: "01",
+    shortName: "Imou Ranger 2",
+    fullName: "Imou Ranger 2 AI 360°",
+    category: "CAMERA WIFI TRONG NHÀ • SERIES 2026",
+    watermark: "RANGER 2",
+    image: "/showcase/imou-ranger2.png",
+    productId: "92",
+    summary:
+      "Xoay toàn cảnh 360° không điểm mù, nhận diện chuyển động con người bằng AI thông minh và chế độ riêng tư một chạm cho không gian sống hiện đại.",
+    specs: [
+      { label: "Độ phân giải", value: "2K QHD" },
+      { label: "Góc xoay AI", value: "360° Smart" },
+      { label: "Đàm thoại", value: "2 Chiều HD" },
+      { label: "Bảo hành", value: "24 Tháng" },
+    ],
+  },
+  {
+    key: "imou-bullet2c",
+    indexLabel: "02",
+    shortName: "Imou Bullet 2C",
+    fullName: "Imou Bullet 2C Outdoor",
+    category: "CAMERA NGOÀI TRỜI • CHUẨN IP67",
+    watermark: "BULLET 2C",
+    image: "/showcase/imou-bullet2c.png",
+    productId: "94",
+    summary:
+      "Thiết kế ăng-ten kép bắt sóng xuyên tường mạnh mẽ, vỏ kháng nước bụi chuẩn IP67 vận hành bền bỉ dưới mọi điều kiện thời tiết khắc nghiệt.",
+    specs: [
+      { label: "Kháng nước", value: "Chuẩn IP67" },
+      { label: "Tầm nhìn đêm", value: "30 Mét" },
+      { label: "Kết nối", value: "Wifi 2 Râu" },
+      { label: "Bảo hành", value: "24 Tháng" },
+    ],
+  },
+  {
+    key: "ezviz-c3tn",
+    indexLabel: "03",
+    shortName: "Ezviz C3TN Pro",
+    fullName: "Ezviz C3TN OutPro 3MP",
+    category: "FULL-COLOR NIGHT VISION • 3MP",
+    watermark: "OUTPRO",
+    image: "/showcase/ezviz-c3tn.png",
+    productId: "95",
+    summary:
+      "Cảm biến 3MP siêu nét ghi hình có màu ban đêm sống động, tích hợp còi hú và đèn chiếu chủ động bảo vệ sân vườn, mặt tiền cửa hàng 24/7.",
+    specs: [
+      { label: "Cảm biến", value: "3MP Ultra" },
+      { label: "Ban đêm", value: "Có màu 30m" },
+      { label: "Cảnh báo", value: "Còi & Đèn" },
+      { label: "Bảo hành", value: "24 Tháng" },
+    ],
+  },
+  {
+    key: "kbone-h21p",
+    indexLabel: "04",
+    shortName: "Kbone H21P",
+    fullName: "Kbone H21P Smart Home",
+    category: "AN NINH GIA ĐÌNH • BÁN CHẠY #1",
+    watermark: "KBONE AI",
+    image: "/showcase/kbone-h21p.png",
+    productId: "96",
+    summary:
+      "Tự động bám theo đối tượng chuyển động, phát hiện âm thanh bất thường và kết nối ứng dụng tiếng Việt mượt mà cho gia đình có trẻ nhỏ.",
+    specs: [
+      { label: "Bám chuyển động", value: "Smart Track" },
+      { label: "Lưu trữ", value: "256GB / Cloud" },
+      { label: "Cài đặt", value: "3 Phút" },
+      { label: "Bảo hành", value: "24 Tháng" },
+    ],
+  },
+];
+
 const BRAND_MARQUEE = [
-  { name: "HIKVISION", tag: "Đại lý ủy quyền" },
-  { name: "IMOU", tag: "Camera Wifi AI #1" },
-  { name: "EZVIZ", tag: "Smart Home 4K" },
-  { name: "DAHUA", tag: "An ninh chuyên nghiệp" },
+  { name: "HIKVISION", tag: "Đối tác phân phối" },
+  { name: "IMOU", tag: "Camera Wifi AI" },
+  { name: "EZVIZ", tag: "Smart Security 4K" },
+  { name: "DAHUA", tag: "Giải pháp doanh nghiệp" },
   { name: "KBVISION", tag: "Thương hiệu Mỹ" },
-  { name: "KBONE", tag: "Tầm nhìn ban đêm" },
-  { name: "VANTECH", tag: "Bền bỉ chuẩn IP67" },
-  { name: "TP-LINK", tag: "Mạng & Camera Wifi" },
+  { name: "KBONE", tag: "An ninh gia đình" },
+  { name: "VANTECH", tag: "Chuyên dụng IP67" },
+  { name: "TP-LINK", tag: "Hạ tầng mạng Wifi 6" },
 ];
 
 export default function HomeHero3D({
   onExploreClick,
   onOpenAiChat,
-  featuredProduct,
   totalProductsCount = 40,
   saleDiscount = 0,
 }: HomeHero3DProps) {
-  const rightRef = useRef<HTMLDivElement>(null);
-  const [mouseTilt, setMouseTilt] = useState<{ rx: number; ry: number } | null>(null);
-  const [productCountAnim, setProductCountAnim] = useState(Math.max(40, totalProductsCount));
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [isAutoPaused, setIsAutoPaused] = useState(false);
 
-  // Hiệu ứng đếm số mượt cho số thiết bị chính hãng
+  // Tự chuyển mượt giữa các dòng camera flagship mỗi 6 giây nếu khách chưa chọn thủ công
   useEffect(() => {
-    const target = Math.max(40, totalProductsCount);
-    let rafId = 0;
-    const duration = 900;
-    const start = performance.now();
+    if (isAutoPaused) return;
+    const timer = setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % FLAGSHIP_MODELS.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [isAutoPaused]);
 
-    const step = (now: number) => {
-      const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setProductCountAnim(Math.max(1, Math.round(target * eased)));
-      if (progress < 1) {
-        rafId = requestAnimationFrame(step);
-      }
-    };
-
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [totalProductsCount]);
-
-  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!rightRef.current) return;
-    const rect = rightRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    setMouseTilt({
-      ry: (x - 0.5) * 28,
-      rx: (0.5 - y) * 20,
-    });
-  };
-
-  const handleStageMouseLeave = () => {
-    setMouseTilt(null);
-  };
+  const current = FLAGSHIP_MODELS[activeIdx];
 
   const handleAiClick = () => {
     if (onOpenAiChat) {
@@ -87,143 +150,161 @@ export default function HomeHero3D({
     }
   };
 
-  const featuredId = featuredProduct?._id || featuredProduct?.id || "92";
-  const featuredImg = featuredProduct?.image || "/uploads/32.jpg";
-  const rawName = featuredProduct?.name || "Imou Ranger 2 AI 360°";
-  const displayName = /imou ranger 2/i.test(rawName) ? "Imou Ranger 2 AI 360°" : rawName;
-  const flashBadgeText = saleDiscount > 0 ? `Flash Sale -${saleDiscount}%` : "Flash Sale -20%";
-
   return (
     <>
-      <section className="hero-3d-demo-section">
-        {/* Nền sàn lưới 3D + Quả cầu ánh sáng xanh biển */}
-        <div className="hero-3d-demo-bg" aria-hidden="true">
-          <div className="hero-demo-grid-floor"></div>
-          <div className="hero-demo-orb o1"></div>
-          <div className="hero-demo-orb o2"></div>
+      <section
+        className="ed-hero"
+        onMouseEnter={() => setIsAutoPaused(true)}
+        onMouseLeave={() => setIsAutoPaused(false)}
+      >
+        {/* Ánh sáng studio đại dương + chữ Watermark khổng lồ phía sau (chuẩn phong cách Editorial) */}
+        <div className="ed-hero-ambient" aria-hidden="true">
+          <div className="ed-hero-spotlight" />
+          <div className="ed-hero-watermark" key={current.watermark}>
+            {current.watermark}
+          </div>
+          <div className="ed-hero-horizon-line" />
         </div>
 
-        <div className="hero-3d-demo-container">
-          {/* CỘT TRÁI: NỘI DUNG CHUẨN VIDEO DEMO */}
-          <div className="hero-demo-left">
-            <div className="hero-demo-badge">
-              <span className="hero-demo-pulse-dot"></span>
-              <span>CÔNG NGHỆ CAMERA AI 4.0 • GIAO DIỆN 3D OCEAN BLUE</span>
+        <div className="ed-container">
+          {/* Thanh trạng thái trên cùng siêu tinh tế */}
+          <div className="ed-hero-topbar">
+            <div className="ed-hero-kicker">
+              <span className="ed-live-indicator" />
+              <span>CIOs CAMERA • SHOWROOM CÔNG NGHỆ AN NINH AI 4.0</span>
+            </div>
+            {saleDiscount > 0 ? (
+              <div className="ed-hero-promo-tag">
+                <Sparkles size={13} />
+                <span>ƯU ĐÃI NGÀY VÀNG -{saleDiscount}% TOÀN BỘ ĐƠN HÀNG</span>
+              </div>
+            ) : (
+              <div className="ed-hero-promo-tag">
+                <ShieldCheck size={13} />
+                <span>CHÍNH HÃNG 100% • LẮP ĐẶT HỎA TỐC 2 GIỜ</span>
+              </div>
+            )}
+          </div>
+
+          {/* Bố cục chính 2 cột bất đối xứng chuẩn Editorial Showcase */}
+          <div className="ed-hero-grid">
+            {/* CỘT TRÁI: SÂN KHẤU TRÌNH DIỄN CAMERA TÁCH NỀN TRONG SUỐT */}
+            <div className="ed-hero-stage">
+              <div className="ed-stage-visual" key={current.key}>
+                <div className="ed-stage-floor-glow" aria-hidden="true" />
+                <img
+                  src={current.image}
+                  alt={current.fullName}
+                  className="ed-stage-camera-img"
+                />
+              </div>
+
+              {/* Bộ chọn chuyển mẫu Flagship kiểu Configurator */}
+              <div
+                className="ed-model-switcher"
+                role="tablist"
+                aria-label="Chọn dòng camera tiêu biểu"
+              >
+                {FLAGSHIP_MODELS.map((model, idx) => (
+                  <button
+                    key={model.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeIdx}
+                    className={`ed-model-tab ${idx === activeIdx ? "is-active" : ""}`}
+                    onClick={() => {
+                      setActiveIdx(idx);
+                      setIsAutoPaused(true);
+                    }}
+                  >
+                    <span className="ed-model-idx">{model.indexLabel}</span>
+                    <span className="ed-model-name">{model.shortName}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <h1 className="hero-demo-title">
-              Giải Pháp An Ninh
-              <span>Toàn Diện &amp; Sắc Nét 4K</span>
-            </h1>
+            {/* CỘT PHẢI: THÔNG TIN & THÔNG SỐ CHUẨN EDITORIAL */}
+            <div className="ed-hero-panel" key={`info-${current.key}`}>
+              <div className="ed-panel-eyebrow">{current.category}</div>
+              <h1 className="ed-hero-heading">{current.fullName}</h1>
+              <p className="ed-hero-summary">{current.summary}</p>
 
-            <p className="hero-demo-desc">
-              Trải nghiệm mua sắm thiết bị an ninh thế hệ mới với hiệu ứng 3D mượt mà, Trợ lý AI Gemini tư vấn 24/7 và bảo hành chính hãng 24 tháng 1 đổi 1.
-            </p>
-
-            <div className="hero-demo-cta-row">
-              <button
-                type="button"
-                className="btn-demo-3d-primary"
-                onClick={onExploreClick}
-              >
-                <i className="fas fa-bolt"></i>
-                <span>Khám phá sản phẩm 3D</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn-demo-3d-ghost"
-                onClick={handleAiClick}
-              >
-                <i className="fas fa-robot"></i>
-                <span>Hỏi Trợ lý AI ngay</span>
-              </button>
-
-              <AndroidApkLink variant="hero" />
-            </div>
-
-            <div className="hero-demo-metrics">
-              <div className="hero-demo-metric">
-                <strong>{productCountAnim}+</strong>
-                <span>Thiết bị chính hãng</span>
+              {/* Lưới thông số kỹ thuật đường kẻ siêu mảnh 1px */}
+              <div className="ed-specs-grid">
+                {current.specs.map((spec) => (
+                  <div className="ed-spec-cell" key={spec.label}>
+                    <span className="ed-spec-label">{spec.label}</span>
+                    <strong className="ed-spec-value">{spec.value}</strong>
+                  </div>
+                ))}
               </div>
-              <div className="hero-demo-metric">
-                <strong>24 Tháng</strong>
-                <span>Bảo hành 1 đổi 1</span>
+
+              {/* Cụm nút hành động gọn, dứt khoát, không rườm rà */}
+              <div className="ed-hero-actions">
+                <button
+                  type="button"
+                  className="ed-btn-primary"
+                  onClick={onExploreClick}
+                >
+                  <span>Khám phá {Math.max(40, totalProductsCount)}+ sản phẩm</span>
+                  <ArrowRight size={16} />
+                </button>
+
+                <Link
+                  href={`/product/${current.productId}`}
+                  className="ed-btn-secondary"
+                >
+                  <span>Chi tiết mẫu này</span>
+                  <ArrowUpRight size={16} />
+                </Link>
               </div>
-              <div className="hero-demo-metric">
-                <strong>2 Giờ</strong>
-                <span>Lắp đặt hỏa tốc</span>
+
+              <div className="ed-hero-sub-actions">
+                <button
+                  type="button"
+                  className="ed-link-action"
+                  onClick={handleAiClick}
+                >
+                  <Bot size={15} />
+                  <span>Hỏi Trợ lý AI Gemini tư vấn 24/7</span>
+                </button>
+                <span className="ed-sub-sep" aria-hidden="true">•</span>
+                <AndroidApkLink variant="hero" />
               </div>
             </div>
           </div>
 
-          {/* CỘT PHẢI: SÂN KHẤU CAMERA 3D + VÒNG HOLOGRAPHIC + 3 CHIP VỆ TINH */}
-          <div
-            ref={rightRef}
-            className="hero-demo-right"
-            onMouseMove={handleStageMouseMove}
-            onMouseLeave={handleStageMouseLeave}
-          >
-            <div
-              className={`camera-3d-stage-demo ${mouseTilt ? "is-interactive" : ""}`}
-              style={
-                mouseTilt
-                  ? {
-                      transform: `rotateY(${mouseTilt.ry}deg) rotateX(${mouseTilt.rx}deg) translateY(-4px)`,
-                    }
-                  : undefined
-              }
-            >
-              {/* 2 Vòng tròn holographic xoay 3D */}
-              <div className="holo-ring-demo" aria-hidden="true"></div>
-              <div className="holo-ring-demo r2" aria-hidden="true"></div>
-
-              {/* Thẻ Camera 3D kính trắng sứ lơ lửng (chỉ hình camera, không để giá) */}
-              <Link
-                href={`/product/${featuredId}`}
-                className="camera-card-3d-demo camera-card-only"
-                title={`Xem chi tiết ${displayName}`}
-                aria-label={displayName}
-              >
-                <div className="camera-card-glow-aura" aria-hidden="true"></div>
-                <img src={featuredImg} alt={displayName} />
-              </Link>
-
-              {/* 3 Thẻ vệ tinh kính mờ nổi chiều sâu Z */}
-              <div className="sat-chip-demo s1">
-                <div className="sat-icon-demo">
-                  <i className="fas fa-shield-alt"></i>
-                </div>
-                <span>Bảo hành 24T</span>
-              </div>
-
-              <div className="sat-chip-demo s2">
-                <div className="sat-icon-demo">
-                  <i className="fas fa-wand-magic-sparkles"></i>
-                </div>
-                <span>AI Nhận diện người</span>
-              </div>
-
-              <div className="sat-chip-demo s3">
-                <div className="sat-icon-demo">
-                  <i className="fas fa-bolt"></i>
-                </div>
-                <span>{flashBadgeText}</span>
-              </div>
+          {/* Thanh chỉ số uy tín dạng hairline 4 cột ở đáy Hero */}
+          <div className="ed-hero-metrics">
+            <div className="ed-metric-item">
+              <strong>{Math.max(40, totalProductsCount)}+</strong>
+              <span>Thiết bị camera &amp; mạng chính hãng</span>
+            </div>
+            <div className="ed-metric-item">
+              <strong>10.000+</strong>
+              <span>Gia đình &amp; doanh nghiệp tin dùng</span>
+            </div>
+            <div className="ed-metric-item">
+              <strong>24 Tháng</strong>
+              <span>Bảo hành chính hãng 1 đổi 1</span>
+            </div>
+            <div className="ed-metric-item">
+              <strong>2 Giờ</strong>
+              <span>Khảo sát &amp; lắp đặt tận nơi TP.HCM</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* DẢI QUẢNG BÁ THƯƠNG HIỆU CHÍNH HÃNG CHẠY VÔ TẬN */}
-      <div className="brand-marquee-strip" aria-label="Thương hiệu phân phối chính hãng">
+      {/* DẢI ĐỐI TÁC PHÂN PHỐI TỐI GIẢN NỀN XANH ĐẬM */}
+      <div className="ed-marquee-strip" aria-label="Thương hiệu phân phối chính hãng">
         <div className="brand-marquee-track">
           {[...BRAND_MARQUEE, ...BRAND_MARQUEE].map((brand, idx) => (
-            <div className="brand-marquee-item" key={`${brand.name}-${idx}`}>
-              <span className="brand-marquee-dot"></span>
+            <div className="ed-marquee-item" key={`${brand.name}-${idx}`}>
+              <span className="ed-marquee-dot" />
               <strong>{brand.name}</strong>
-              <span className="brand-marquee-tag">{brand.tag}</span>
+              <span className="ed-marquee-tag">{brand.tag}</span>
             </div>
           ))}
         </div>

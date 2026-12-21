@@ -2,106 +2,98 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  MapPin,
+  SlidersHorizontal,
+  Star,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 
 interface HomeShowcaseSectionsProps {
   onSelectCategorySearch?: (keyword: string) => void;
 }
 
-const SOLUTIONS = [
+const SPACE_PRESETS = [
   {
     id: "home",
-    icon: "fa-home",
-    badge: "Phổ biến nhất",
-    title: "Nhà Phố & Căn Hộ",
-    subtitle: "Bảo vệ tổ ấm 24/7 chỉ từ 1 chạm điện thoại",
-    priceFrom: "Từ 520.000 đ",
+    label: "Nhà Phố & Căn Hộ",
+    tag: "Wifi 360° AI",
+    unitPrice: 550000,
+    installPerCam: 150000,
+    recommendedModel: "Imou Ranger 2 AI 360°",
+    image: "/showcase/imou-ranger2.png",
     keyword: "Wifi",
-    highlights: [
-      "Xoay 360° toàn cảnh, theo dõi chuyển động tự động",
-      "Đàm thoại 2 chiều trò chuyện với người thân, trẻ nhỏ",
-      "Báo động còi hú & đèn chớp khi có người lạ đột nhập",
-    ],
+    defaultCams: 2,
+    note: "Gọn gàng không đi dây phức tạp, đàm thoại 2 chiều & báo động AI qua điện thoại.",
   },
   {
     id: "shop",
-    icon: "fa-store",
-    badge: "Tiết kiệm chi phí",
-    title: "Cửa Hàng & Quán Cafe",
-    subtitle: "Quản lý thu ngân, nhân viên và khách hàng từ xa",
-    priceFrom: "Từ 1.490.000 đ",
+    label: "Cửa Hàng & Cafe",
+    tag: "Góc rộng thu âm",
+    unitPrice: 520000,
+    installPerCam: 180000,
+    recommendedModel: "Kbone H21P + Thẻ nhớ 128GB",
+    image: "/showcase/kbone-h21p.png",
+    keyword: "Kbone",
+    defaultCams: 4,
+    note: "Bao quát trọn quầy thu ngân & lối vào, xem đồng thời nhiều máy trên điện thoại và PC.",
+  },
+  {
+    id: "outdoor",
+    label: "Sân Vườn & Mặt Tiền",
+    tag: "Có màu đêm IP67",
+    unitPrice: 790000,
+    installPerCam: 220000,
+    recommendedModel: "Imou Bullet 2C IP67",
+    image: "/showcase/imou-bullet2c.png",
     keyword: "Imou",
-    highlights: [
-      "Góc rộng 130° bao quát trọn quầy thu ngân & lối vào",
-      "Ghi âm rõ nét, lưu trữ liên tục 15 - 30 ngày",
-      "Phân quyền xem cùng lúc trên nhiều điện thoại & PC",
-    ],
+    defaultCams: 4,
+    note: "Chịu mưa nắng IP67, ăng-ten kép bắt sóng xa, nhìn rõ biển số và khuôn mặt ban đêm.",
   },
   {
-    id: "factory",
-    icon: "fa-warehouse",
-    badge: "Siêu bền IP67",
-    title: "Kho Xưởng & Bãi Xe",
-    subtitle: "Chịu mưa nắng khắc nghiệt, tầm nhìn đêm 40m",
-    priceFrom: "Từ 2.950.000 đ",
+    id: "warehouse",
+    label: "Kho Xưởng & Văn Phòng",
+    tag: "Hệ thống 3MP Pro",
+    unitPrice: 1150000,
+    installPerCam: 250000,
+    recommendedModel: "Ezviz C3TN OutPro 3MP",
+    image: "/showcase/ezviz-c3tn.png",
     keyword: "Hikvision",
-    highlights: [
-      "Vỏ hợp kim chống nước bụi IP67, chống ngược sáng WDR",
-      "Nhận diện biển số xe & khoanh vùng hàng rào ảo AI",
-      "Đầu ghi hình tập trung hoạt động ổn định 24/24",
-    ],
-  },
-  {
-    id: "office",
-    icon: "fa-city",
-    badge: "Giải pháp doanh nghiệp",
-    title: "Văn Phòng & Tòa Nhà",
-    subtitle: "Hạ tầng mạng Wifi + Camera đồng bộ chuyên nghiệp",
-    priceFrom: "Báo giá trọn gói",
-    keyword: "Đầu ghi",
-    highlights: [
-      "Thiết kế sơ đồ đi dây âm tường chuẩn thẩm mỹ 100%",
-      "Hệ thống Switch PoE, Router chịu tải cao không giật lag",
-      "Xuất hóa đơn VAT, hợp đồng bảo trì định kỳ tận nơi",
-    ],
+    defaultCams: 8,
+    note: "Vận hành bền bỉ 24/24, lưu trữ đầu ghi tập trung và xuất hóa đơn VAT đầy đủ.",
   },
 ];
 
-const AI_TECH_TABS = [
+const STORAGE_OPTIONS = [
+  { days: 7, label: "7 ngày", extraPerCam: 90000, spec: "Thẻ 32GB / Lưu cơ bản" },
+  { days: 15, label: "15 ngày", extraPerCam: 160000, spec: "Thẻ 64GB / Khuyên dùng" },
+  { days: 30, label: "30 ngày", extraPerCam: 280000, spec: "Thẻ 128GB / Ổ cứng NVR" },
+];
+
+const WHY_CHOOSE = [
   {
-    id: "ai-detect",
-    icon: "fa-user-shield",
-    label: "AI Nhận Diện Người",
-    title: "Phân biệt chuẩn xác Con Người & Phương Tiện bằng Deep Learning",
-    desc: "Thuật toán AI thế hệ 4.0 tự động lọc bỏ 99% cảnh báo giả từ mưa gió, lá rơi hay thú cưng — chỉ gửi thông báo kèm ảnh chụp tức thì khi phát hiện người lạ xâm nhập vùng cấm.",
-    metrics: [
-      { value: "99.6%", label: "Độ chính xác AI" },
-      { value: "< 0.3s", label: "Tốc độ cảnh báo" },
-      { value: "360°", label: "Tự động bám theo" },
-    ],
+    num: "01",
+    title: "Thiết bị chính hãng 100%, nguyên seal",
+    desc: "Phân phối trực tiếp từ Hikvision, Imou, Ezviz, Dahua, KBVision kèm tem bảo hành điện tử chính hãng.",
   },
   {
-    id: "night-color",
-    icon: "fa-moon",
-    label: "Có Màu Ban Đêm 4K",
-    title: "Cảm biến Starlight 4K — Ban đêm sáng rõ chân thực như ban ngày",
-    desc: "Trang bị khẩu độ lớn F1.0 kết hợp đèn trợ sáng thông minh Warm-LED giúp ghi lại rõ từng chi tiết biển số, màu áo và khuôn mặt ngay cả trong điều kiện thiếu sáng hoàn toàn.",
-    metrics: [
-      { value: "4K UHD", label: "Độ nét siêu thực" },
-      { value: "30 - 40m", label: "Tầm nhìn đêm màu" },
-      { value: "WDR 120dB", label: "Chống ngược sáng" },
-    ],
+    num: "02",
+    title: "Báo giá gốc minh bạch, không phát sinh",
+    desc: "Khảo sát thực tế tận nơi miễn phí, lên sơ đồ góc quay và báo giá trọn gói rõ ràng trước khi thi công.",
   },
   {
-    id: "remote-app",
-    icon: "fa-mobile-alt",
-    label: "Xem Mọi Lúc Mọi Nơi",
-    title: "Đồng bộ App Điện Thoại, Máy Tính & Trợ Lý AI CIOs 24/7",
-    desc: "Quản lý hàng chục camera tại nhiều chi nhánh ngay trên một màn hình điện thoại mượt mà. Tua lại lịch sử thông minh theo mốc sự kiện, tải video bằng chứng chỉ với 1 chạm.",
-    metrics: [
-      { value: "iOS / Android", label: "Đa nền tảng" },
-      { value: "AES-256", label: "Mã hóa dữ liệu" },
-      { value: "24/7", label: "Hỗ trợ kỹ thuật" },
-    ],
+    num: "03",
+    title: "Thi công giấu dây thẩm mỹ trong 2 giờ",
+    desc: "Đội ngũ kỹ thuật viên kinh nghiệm trên 10 năm đi dây gọn gàng trong nẹp/ống gen chuẩn thẩm mỹ công trình.",
+  },
+  {
+    num: "04",
+    title: "Bảo hành 24 tháng — 1 đổi 1 tận nơi",
+    desc: "Hỗ trợ kỹ thuật trọn đời qua Hotline, Zalo và Trợ lý AI CIOs 24/7, có mặt xử lý nhanh trong ngày.",
   },
 ];
 
@@ -131,35 +123,8 @@ const FEATURED_PROJECTS = [
     title: "Hệ Thống Giám Sát & Mạng Photobooth",
     category: "Chuỗi cửa hàng tự động",
     location: "Quận 1 & Quận 10, TP.HCM",
-    scale: "Camera AI thu âm + Router 4G dự phòng",
+    scale: "Camera AI thu âm + Router 4G",
     image: "/uploads/photobooth2.JPG",
-  },
-];
-
-const INSTALL_STEPS = [
-  {
-    step: "01",
-    icon: "fa-comments",
-    title: "Khảo Sát & Tư Vấn Miễn Phí",
-    desc: "Kỹ thuật viên tiếp nhận nhu cầu qua Hotline/Chat AI hoặc đến tận công trình khảo sát góc lắp tối ưu nhất.",
-  },
-  {
-    step: "02",
-    icon: "fa-file-invoice-dollar",
-    title: "Thiết Kế Sơ Đồ & Báo Giá Gốc",
-    desc: "Lên phương án thiết bị chính hãng, báo giá trọn gói minh bạch không phát sinh chi phí ẩn.",
-  },
-  {
-    step: "03",
-    icon: "fa-tools",
-    title: "Thi Công Thẩm Mỹ Trong 2H",
-    desc: "Đi dây gọn gàng trong nẹp/ống gen thẩm mỹ, căn chỉnh góc quay chuẩn xác không điểm mù.",
-  },
-  {
-    step: "04",
-    icon: "fa-award",
-    title: "Bàn Giao & Bảo Hành 24 Tháng",
-    desc: "Cài đặt ứng dụng xem từ xa, hướng dẫn sử dụng chi tiết và kích hoạt bảo hành 1 đổi 1 tận nơi.",
   },
 ];
 
@@ -167,26 +132,23 @@ const TESTIMONIALS = [
   {
     name: "Anh Minh Quân",
     role: "Chủ chuỗi Cafe & Bakery — Q. Tân Phú",
-    rating: 5,
     comment:
-      "Đội ngũ kỹ thuật CIOs đến khảo sát cực nhanh, đi dây giấu trần rất đẹp. Hình ảnh camera Imou ban đêm sáng rõ như ban ngày, mở điện thoại xem 3 chi nhánh mượt không độ trễ.",
-    projectTag: "Lắp trọn bộ 12 Camera",
+      "Đội ngũ kỹ thuật CIOs đến khảo sát cực nhanh, đi dây giấu trần rất gọn đẹp. Camera Imou ban đêm sáng rõ như ban ngày, mở điện thoại xem 3 chi nhánh mượt không độ trễ.",
+    projectTag: "Trọn bộ 12 Camera",
   },
   {
     name: "Chị Thanh Trúc",
-    role: "Gia đình căn hộ chung cư — Q. Bình Thạnh",
-    rating: 5,
+    role: "Căn hộ chung cư — Q. Bình Thạnh",
     comment:
-      "Mình mua 2 camera Wifi xoay 360 để trông bé ở nhà. Chat AI trên web tư vấn rất đúng nhu cầu, giao hàng và lắp trong 2 tiếng, thanh toán VietQR nhanh gọn.",
-    projectTag: "Camera Wifi Gia Đình",
+      "Mua 2 camera Wifi xoay 360 để trông bé ở nhà. Chat AI trên web tư vấn rất đúng nhu cầu, giao hàng và lắp đặt trong 2 tiếng, thanh toán VietQR nhanh gọn.",
+    projectTag: "Camera Gia Đình",
   },
   {
     name: "Anh Hoàng Nam",
     role: "Giám đốc Kho vận — KCN Tân Bình",
-    rating: 5,
     comment:
-      "Hệ thống 24 mắt Hikvision ngoài trời hoạt động bền bỉ suốt mùa mưa. Tính năng AI báo người xâm nhập ban đêm cực chuẩn, có hóa đơn VAT và hỗ trợ kỹ thuật 24/7 rất yên tâm.",
-    projectTag: "Hệ thống Kho Xưởng IP67",
+      "Hệ thống 24 mắt Hikvision ngoài trời hoạt động ổn định suốt mùa mưa. Cảnh báo AI phát hiện người ban đêm chính xác, xuất hóa đơn VAT và hỗ trợ kỹ thuật rất chuyên nghiệp.",
+    projectTag: "Kho Xưởng IP67",
   },
 ];
 
@@ -194,17 +156,33 @@ export default function HomeShowcaseSections({
   onSelectCategorySearch,
 }: HomeShowcaseSectionsProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [activeTech, setActiveTech] = useState(AI_TECH_TABS[0].id);
-  const [isVideoMuted, setIsVideoMuted] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [isVideoMuted, setIsVideoMuted] = useState(true);
 
-  // Scroll Reveal 3D mượt mà
+  // State công cụ tương tác "Dự toán gói lắp camera" (giống đoạn tính chi phí trong video)
+  const [spaceId, setSpaceId] = useState(SPACE_PRESETS[0].id);
+  const [camCount, setCamCount] = useState(SPACE_PRESETS[0].defaultCams);
+  const [storageDays, setStorageDays] = useState(15);
+
+  const selectedSpace =
+    SPACE_PRESETS.find((s) => s.id === spaceId) || SPACE_PRESETS[0];
+  const selectedStorage =
+    STORAGE_OPTIONS.find((s) => s.days === storageDays) || STORAGE_OPTIONS[1];
+
+  const hardwareCost = selectedSpace.unitPrice * camCount;
+  const storageCost = selectedStorage.extraPerCam * camCount;
+  const rawInstallCost = selectedSpace.installPerCam * camCount;
+  // Miễn phí 100% công lắp nội thành cho đơn từ 4 mắt trở lên
+  const comboDiscount = camCount >= 4 ? Math.round(rawInstallCost * 0.5) : 0;
+  const totalEstimated = hardwareCost + storageCost + rawInstallCost - comboDiscount;
+
+  // Scroll Reveal đầm, mượt theo đúng phong cách Editorial
   useEffect(() => {
     const container = rootRef.current;
     if (!container) return;
 
     const revealItems = Array.from(
-      container.querySelectorAll<HTMLElement>("[data-reveal-3d]")
+      container.querySelectorAll<HTMLElement>("[data-ed-reveal]")
     );
 
     if (typeof IntersectionObserver === "undefined") {
@@ -221,15 +199,14 @@ export default function HomeShowcaseSections({
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+      { threshold: 0.1, rootMargin: "0px 0px -30px 0px" }
     );
 
     revealItems.forEach((el) => observer.observe(el));
 
-    // Safety fallback để không bao giờ bị ẩn trên màn hình nhỏ
     const fallbackTimer = setTimeout(() => {
       revealItems.forEach((el) => el.classList.add("is-visible"));
-    }, 1800);
+    }, 1600);
 
     return () => {
       observer.disconnect();
@@ -237,8 +214,10 @@ export default function HomeShowcaseSections({
     };
   }, []);
 
-  const currentTech =
-    AI_TECH_TABS.find((t) => t.id === activeTech) || AI_TECH_TABS[0];
+  const handleSelectSpace = (space: (typeof SPACE_PRESETS)[number]) => {
+    setSpaceId(space.id);
+    setCamCount(space.defaultCams);
+  };
 
   const toggleVideoMute = () => {
     if (!videoRef.current) return;
@@ -248,168 +227,229 @@ export default function HomeShowcaseSections({
   };
 
   return (
-    <div ref={rootRef} className="home-showcase-wrapper">
-      {/* 1. GIẢI PHÁP AN NINH CHUYÊN BIỆT THEO KHÔNG GIAN */}
-      <section className="showcase-section" data-reveal-3d>
-        <div className="showcase-container">
-          <div className="showcase-heading-center">
-            <span className="showcase-eyebrow">
-              <i className="fas fa-layer-group"></i> GIẢI PHÁP TRỌN GÓI 3D
-            </span>
-            <h2 className="showcase-title">
-              Thiết Kế Hệ Thống Giám Sát <span>Chuẩn Từng Không Gian</span>
-            </h2>
-            <p className="showcase-subtitle">
-              Chọn đúng gói giải pháp phù hợp với nhu cầu thực tế — tối ưu góc nhìn, tiết kiệm chi phí đầu tư và đảm bảo thẩm mỹ tuyệt đối.
+    <div ref={rootRef} className="ed-showcase-root">
+      {/* 1. CÔNG CỤ TƯƠNG TÁC: DỰ TOÁN GÓI LẮP ĐẶT CAMERA */}
+      <section className="ed-section ed-estimator-section" data-ed-reveal>
+        <div className="ed-container">
+          <div className="ed-section-header">
+            <div>
+              <div className="ed-eyebrow">
+                <SlidersHorizontal size={13} />
+                <span>CÔNG CỤ DỰ TOÁN THÔNG MINH</span>
+              </div>
+              <h2 className="ed-heading">
+                Lắp đặt hệ thống Camera <span>tốn bao nhiêu?</span>
+              </h2>
+            </div>
+            <p className="ed-header-note">
+              Chọn không gian thực tế và kéo thanh trượt số lượng mắt camera để nhận bảng ước tính trọn gói minh bạch ngay lập tức.
             </p>
           </div>
 
-          <div className="solutions-3d-grid">
-            {SOLUTIONS.map((sol, idx) => (
-              <div
-                className="solution-card-3d"
-                key={sol.id}
-                style={{ transitionDelay: `${idx * 70}ms` }}
-              >
-                <div className="solution-card-glow"></div>
-                <div className="solution-card-top">
-                  <div className="solution-icon-3d">
-                    <i className={`fas ${sol.icon}`}></i>
-                  </div>
-                  <span className="solution-badge-pill">{sol.badge}</span>
-                </div>
-
-                <h3>{sol.title}</h3>
-                <p className="solution-subtitle">{sol.subtitle}</p>
-
-                <ul className="solution-points">
-                  {sol.highlights.map((item) => (
-                    <li key={item}>
-                      <i className="fas fa-check-circle"></i>
-                      <span>{item}</span>
-                    </li>
+          <div className="ed-estimator-grid">
+            {/* Cột trái: Chọn không gian + Thanh trượt số mắt + Lưu trữ */}
+            <div className="ed-estimator-controls">
+              <div className="ed-control-block">
+                <label className="ed-control-label">1. Chọn không gian lắp đặt</label>
+                <div className="ed-space-grid">
+                  {SPACE_PRESETS.map((space) => (
+                    <button
+                      key={space.id}
+                      type="button"
+                      className={`ed-space-card ${space.id === spaceId ? "is-active" : ""}`}
+                      onClick={() => handleSelectSpace(space)}
+                    >
+                      <div className="ed-space-thumb">
+                        <img src={space.image} alt={space.label} />
+                      </div>
+                      <div className="ed-space-info">
+                        <strong>{space.label}</strong>
+                        <span>{space.tag}</span>
+                      </div>
+                    </button>
                   ))}
-                </ul>
-
-                <div className="solution-card-footer">
-                  <div className="solution-price">
-                    <span>Chi phí tham khảo</span>
-                    <strong>{sol.priceFrom}</strong>
-                  </div>
-                  <button
-                    type="button"
-                    className="solution-cta-btn"
-                    onClick={() => {
-                      if (onSelectCategorySearch) {
-                        onSelectCategorySearch(sol.keyword);
-                      }
-                    }}
-                  >
-                    <span>Xem thiết bị</span>
-                    <i className="fas fa-arrow-right"></i>
-                  </button>
                 </div>
               </div>
-            ))}
+
+              <div className="ed-control-block">
+                <div className="ed-slider-head">
+                  <label className="ed-control-label" htmlFor="ed-cam-range">
+                    2. Số lượng mắt camera
+                  </label>
+                  <strong className="ed-slider-val">{camCount} mắt</strong>
+                </div>
+                <input
+                  id="ed-cam-range"
+                  type="range"
+                  min={1}
+                  max={16}
+                  step={1}
+                  value={camCount}
+                  onChange={(e) => setCamCount(Number(e.target.value))}
+                  className="ed-range-slider"
+                />
+                <div className="ed-range-ticks">
+                  <span>1 mắt</span>
+                  <span>4 mắt</span>
+                  <span>8 mắt</span>
+                  <span>16 mắt</span>
+                </div>
+              </div>
+
+              <div className="ed-control-block">
+                <label className="ed-control-label">3. Thời gian lưu trữ lịch sử</label>
+                <div className="ed-storage-pills">
+                  {STORAGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.days}
+                      type="button"
+                      className={`ed-storage-pill ${storageDays === opt.days ? "is-active" : ""}`}
+                      onClick={() => setStorageDays(opt.days)}
+                    >
+                      <strong>{opt.label}</strong>
+                      <span>{opt.spec}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Cột phải: Bảng kết quả dự toán trực tiếp */}
+            <div className="ed-estimator-result">
+              <div className="ed-result-preview">
+                <img
+                  src={selectedSpace.image}
+                  alt={selectedSpace.recommendedModel}
+                  key={selectedSpace.id}
+                />
+                <div>
+                  <span className="ed-result-kicker">CẤU HÌNH ĐỀ XUẤT</span>
+                  <h3>{selectedSpace.recommendedModel}</h3>
+                  <p>{selectedSpace.note}</p>
+                </div>
+              </div>
+
+              <div className="ed-result-breakdown">
+                <div className="ed-break-row">
+                  <span>Thiết bị ({camCount} mắt chính hãng)</span>
+                  <strong>{hardwareCost.toLocaleString("vi-VN")} ₫</strong>
+                </div>
+                <div className="ed-break-row">
+                  <span>Lưu trữ ({selectedStorage.label} — {selectedStorage.spec})</span>
+                  <strong>{storageCost.toLocaleString("vi-VN")} ₫</strong>
+                </div>
+                <div className="ed-break-row">
+                  <span>Công lắp đặt &amp; vật tư tiêu chuẩn</span>
+                  <strong>{rawInstallCost.toLocaleString("vi-VN")} ₫</strong>
+                </div>
+                {comboDiscount > 0 && (
+                  <div className="ed-break-row is-saving">
+                    <span>
+                      <Check size={13} /> Ưu đãi combo từ 4 mắt (-50% công lắp)
+                    </span>
+                    <strong>-{comboDiscount.toLocaleString("vi-VN")} ₫</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="ed-result-total">
+                <div>
+                  <span>Tổng chi phí dự kiến trọn gói</span>
+                  <small>Đã bao gồm bảo hành 24 tháng tận nơi</small>
+                </div>
+                <strong>{totalEstimated.toLocaleString("vi-VN")} ₫</strong>
+              </div>
+
+              <div className="ed-result-actions">
+                <button
+                  type="button"
+                  className="ed-btn-primary"
+                  onClick={() => {
+                    if (onSelectCategorySearch) {
+                      onSelectCategorySearch(selectedSpace.keyword);
+                    }
+                  }}
+                >
+                  <span>Xem thiết bị gói này</span>
+                  <ArrowRight size={15} />
+                </button>
+                <Link href="/contact" className="ed-btn-secondary">
+                  <span>Đặt lịch khảo sát</span>
+                  <ArrowUpRight size={15} />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 2. TRUNG TÂM CÔNG NGHỆ AI 4.0 + VIDEO GIỚI THIỆU CIOs */}
-      <section className="showcase-section showcase-ocean-band" data-reveal-3d>
-        <div className="showcase-ocean-pattern" aria-hidden="true"></div>
-        <div className="showcase-container">
-          <div className="ai-cinema-grid">
-            {/* Bên trái: Video giới thiệu 3D Glass Frame */}
-            <div className="cinema-3d-frame">
-              <div className="cinema-frame-header">
-                <div className="cinema-dots">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </div>
-                <div className="cinema-title-pill">
-                  <span className="live-dot-green"></span>
-                  CIOs CAMERA • SHOWREEL CÔNG TY
-                </div>
-                <button
-                  type="button"
-                  className="cinema-mute-btn"
-                  onClick={toggleVideoMute}
-                  title={isVideoMuted ? "Bật âm thanh" : "Tắt âm thanh"}
-                >
-                  <i className={`fas ${isVideoMuted ? "fa-volume-mute" : "fa-volume-up"}`}></i>
-                </button>
-              </div>
+      {/* 2. VÌ SAO KHÁCH HÀNG CHỌN CIOs CAMERA + VIDEO SHOWREEL (EDITORIAL 45/55) */}
+      <section className="ed-section ed-why-section" data-ed-reveal>
+        <div className="ed-container">
+          <div className="ed-why-grid">
+            <div className="ed-why-left">
+              <div className="ed-eyebrow">VỀ CHÚNG TÔI • CIOs CAMERA</div>
+              <h2 className="ed-heading">
+                Vì sao khách hàng <span>chọn CIOs Camera</span>
+              </h2>
 
-              <div className="cinema-video-box">
-                <video
-                  ref={videoRef}
-                  src="/uploads/video-cong-ty.mp4"
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  controls
-                />
-              </div>
-
-              <div className="cinema-bottom-strip">
-                <div>
-                  <i className="fas fa-check-double"></i> Đội ngũ kỹ thuật 10+ năm kinh nghiệm
-                </div>
-                <Link href="/projects" className="cinema-link-more">
-                  Hồ sơ năng lực <i className="fas fa-arrow-right"></i>
-                </Link>
+              <div className="ed-why-list">
+                {WHY_CHOOSE.map((item) => (
+                  <div className="ed-why-item" key={item.num}>
+                    <span className="ed-why-num">{item.num}</span>
+                    <div>
+                      <h3>{item.title}</h3>
+                      <p>{item.desc}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* Bên phải: Công nghệ lõi tương tác */}
-            <div className="ai-tech-panel">
-              <span className="showcase-eyebrow eyebrow-light">
-                <i className="fas fa-microchip"></i> CÔNG NGHỆ ĐỘT PHÁ
-              </span>
-              <h2 className="ai-tech-heading">
-                Trải Nghiệm Công Nghệ An Ninh AI Chuẩn Flagship
-              </h2>
-
-              <div className="ai-tech-tabs" role="tablist">
-                {AI_TECH_TABS.map((tab) => (
+            <div className="ed-why-right">
+              <div className="ed-video-frame">
+                <div className="ed-video-topbar">
+                  <span className="ed-video-label">
+                    <span className="ed-live-indicator" />
+                    SHOWREEL CÔNG TY • CIOs SECURITY
+                  </span>
                   <button
-                    key={tab.id}
                     type="button"
-                    role="tab"
-                    aria-selected={activeTech === tab.id}
-                    className={`ai-tech-tab ${activeTech === tab.id ? "active" : ""}`}
-                    onClick={() => setActiveTech(tab.id)}
+                    className="ed-mute-btn"
+                    onClick={toggleVideoMute}
+                    aria-label={isVideoMuted ? "Bật âm thanh" : "Tắt âm thanh"}
+                    title={isVideoMuted ? "Bật âm thanh" : "Tắt âm thanh"}
                   >
-                    <i className={`fas ${tab.icon}`}></i>
-                    <span>{tab.label}</span>
+                    {isVideoMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
                   </button>
-                ))}
-              </div>
-
-              <div className="ai-tech-card" key={currentTech.id}>
-                <h3>{currentTech.title}</h3>
-                <p>{currentTech.desc}</p>
-
-                <div className="ai-tech-metrics">
-                  {currentTech.metrics.map((m) => (
-                    <div className="ai-metric-box" key={m.label}>
-                      <strong>{m.value}</strong>
-                      <span>{m.label}</span>
-                    </div>
-                  ))}
                 </div>
-              </div>
 
-              <div className="ai-tech-actions">
-                <Link href="/contact" className="btn-hero-primary btn-3d-shine">
-                  <i className="fas fa-calendar-check"></i> Đặt Lịch Khảo Sát Tận Nơi
-                </Link>
-                <a href="tel:0971024173" className="btn-hero-secondary">
-                  <i className="fas fa-phone-alt"></i> 0971.024.173
-                </a>
+                <div className="ed-video-box">
+                  <video
+                    ref={videoRef}
+                    src="/uploads/video-cong-ty.mp4"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    controls
+                  />
+                </div>
+
+                <div className="ed-video-stats">
+                  <div>
+                    <strong>10+</strong>
+                    <span>Năm kinh nghiệm</span>
+                  </div>
+                  <div>
+                    <strong>520+</strong>
+                    <span>Công trình thực tế</span>
+                  </div>
+                  <div>
+                    <strong>4.9/5</strong>
+                    <span>Đánh giá hài lòng</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -417,48 +457,35 @@ export default function HomeShowcaseSections({
       </section>
 
       {/* 3. DỰ ÁN THI CÔNG THỰC TẾ TIÊU BIỂU */}
-      <section className="showcase-section" data-reveal-3d>
-        <div className="showcase-container">
-          <div className="showcase-header-split">
+      <section className="ed-section ed-projects-section" data-ed-reveal>
+        <div className="ed-container">
+          <div className="ed-section-header">
             <div>
-              <span className="showcase-eyebrow">
-                <i className="fas fa-hard-hat"></i> CÔNG TRÌNH THỰC TẾ
-              </span>
-              <h2 className="showcase-title">
-                Dự Án Tiêu Biểu <span>Đã Triển Khai</span>
+              <div className="ed-eyebrow">CÔNG TRÌNH THỰC TẾ</div>
+              <h2 className="ed-heading">
+                Dự án tiêu biểu <span>đã nghiệm thu</span>
               </h2>
             </div>
-            <Link href="/projects" className="btn-outline-ocean">
-              <span>Xem tất cả dự án</span>
-              <i className="fas fa-arrow-right"></i>
+            <Link href="/projects" className="ed-btn-secondary">
+              <span>Xem toàn bộ dự án</span>
+              <ArrowUpRight size={15} />
             </Link>
           </div>
 
-          <div className="projects-3d-grid">
-            {FEATURED_PROJECTS.map((proj, idx) => (
-              <Link
-                href="/projects"
-                key={proj.title}
-                className="project-card-3d"
-                style={{ transitionDelay: `${idx * 70}ms` }}
-              >
-                <div className="project-img-box">
+          <div className="ed-projects-grid">
+            {FEATURED_PROJECTS.map((proj) => (
+              <Link href="/projects" key={proj.title} className="ed-project-card">
+                <div className="ed-project-media">
                   <img src={proj.image} alt={proj.title} loading="lazy" />
-                  <div className="project-img-overlay"></div>
-                  <span className="project-cat-badge">{proj.category}</span>
-                  <span className="project-done-badge">
-                    <i className="fas fa-check-circle"></i> Đã nghiệm thu
-                  </span>
+                  <span className="ed-project-tag">{proj.category}</span>
                 </div>
-                <div className="project-body-3d">
+                <div className="ed-project-body">
                   <h3>{proj.title}</h3>
-                  <div className="project-meta-row">
+                  <div className="ed-project-meta">
                     <span>
-                      <i className="fas fa-map-marker-alt"></i> {proj.location}
+                      <MapPin size={13} /> {proj.location}
                     </span>
-                  </div>
-                  <div className="project-scale-pill">
-                    <i className="fas fa-video"></i> {proj.scale}
+                    <span className="ed-project-scale">{proj.scale}</span>
                   </div>
                 </div>
               </Link>
@@ -467,59 +494,36 @@ export default function HomeShowcaseSections({
         </div>
       </section>
 
-      {/* 4. QUY TRÌNH LẮP ĐẶT 4 BƯỚC CHUYÊN NGHIỆP */}
-      <section className="showcase-section showcase-soft-band" data-reveal-3d>
-        <div className="showcase-container">
-          <div className="showcase-heading-center">
-            <span className="showcase-eyebrow">
-              <i className="fas fa-route"></i> QUY TRÌNH 5 SAO
-            </span>
-            <h2 className="showcase-title">
-              Lắp Đặt Nhanh Gọn Chỉ Với <span>4 Bước Chuyên Nghiệp</span>
-            </h2>
+      {/* 4. ĐÁNH GIÁ THỰC TẾ TỪ KHÁCH HÀNG */}
+      <section className="ed-section ed-reviews-section" data-ed-reveal>
+        <div className="ed-container">
+          <div className="ed-section-header">
+            <div>
+              <div className="ed-eyebrow">PHẢN HỒI THỰC TẾ • 4.9 / 5.0 SAO</div>
+              <h2 className="ed-heading">
+                Niềm tin từ <span>gia đình &amp; doanh nghiệp</span>
+              </h2>
+            </div>
+            <Link href="/contact" className="ed-btn-secondary">
+              <span>Liên hệ tư vấn miễn phí</span>
+              <ArrowRight size={15} />
+            </Link>
           </div>
 
-          <div className="process-3d-grid">
-            {INSTALL_STEPS.map((item) => (
-              <div className="process-card-3d" key={item.step}>
-                <div className="process-step-num">{item.step}</div>
-                <div className="process-icon-orb">
-                  <i className={`fas ${item.icon}`}></i>
-                </div>
-                <h3>{item.title}</h3>
-                <p>{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. KHÁCH HÀNG NÓI GÌ VỀ CIOs CAMERA */}
-      <section className="showcase-section" data-reveal-3d>
-        <div className="showcase-container">
-          <div className="showcase-heading-center">
-            <span className="showcase-eyebrow">
-              <i className="fas fa-star"></i> ĐÁNH GIÁ 4.9 / 5.0 TỪ 2.400+ KHÁCH HÀNG
-            </span>
-            <h2 className="showcase-title">
-              Niềm Tin Từ <span>Khách Hàng & Doanh Nghiệp</span>
-            </h2>
-          </div>
-
-          <div className="testimonials-3d-grid">
+          <div className="ed-reviews-grid">
             {TESTIMONIALS.map((review) => (
-              <div className="testimonial-card-3d" key={review.name}>
-                <div className="testimonial-top">
-                  <div className="testimonial-stars" aria-label={`${review.rating} sao`}>
-                    {Array.from({ length: review.rating }).map((_, i) => (
-                      <i key={i} className="fas fa-star"></i>
+              <div className="ed-review-card" key={review.name}>
+                <div className="ed-review-top">
+                  <div className="ed-review-stars" aria-label="5 sao">
+                    {[0, 1, 2, 3, 4].map((s) => (
+                      <Star key={s} size={13} fill="#38bdf8" color="#38bdf8" />
                     ))}
                   </div>
-                  <span className="testimonial-tag">{review.projectTag}</span>
+                  <span className="ed-review-tag">{review.projectTag}</span>
                 </div>
-                <p className="testimonial-quote">&ldquo;{review.comment}&rdquo;</p>
-                <div className="testimonial-author">
-                  <div className="testimonial-avatar">
+                <p className="ed-review-quote">&ldquo;{review.comment}&rdquo;</p>
+                <div className="ed-review-author">
+                  <div className="ed-review-avatar">
                     {review.name.split(" ").pop()?.charAt(0) || "C"}
                   </div>
                   <div>

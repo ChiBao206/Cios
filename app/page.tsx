@@ -546,7 +546,7 @@ export default function Home() {
   };
 
   return (
-    <>
+    <div className="cios-editorial-home">
       {/* 0. TOP UTILITY BAR */}
       <div className="top-utility-bar">
         <div className="top-bar-container">
@@ -1099,10 +1099,10 @@ export default function Home() {
             </div>
 
             {currentProducts.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', background: '#ffffff', borderRadius: '20px', border: '1px solid rgba(12, 74, 110, 0.08)', boxShadow: '0 8px 28px rgba(8, 47, 73, 0.05)' }}>
-                <i className="fas fa-search" style={{ fontSize: '42px', color: '#94a3b8', marginBottom: '14px' }}></i>
-                <h3 style={{ color: '#0f172a', marginBottom: '6px', fontWeight: 700 }}>Không tìm thấy sản phẩm phù hợp</h3>
-                <p style={{ color: '#64748b', fontSize: '14px' }}>Hãy thử điều chỉnh từ khóa tìm kiếm hoặc mức giá</p>
+              <div className="ed-empty-products">
+                <i className="fas fa-search"></i>
+                <h3>Không tìm thấy sản phẩm phù hợp</h3>
+                <p>Hãy thử điều chỉnh từ khóa tìm kiếm hoặc mức giá</p>
               </div>
             ) : (
               <div
@@ -1183,6 +1183,6 @@ export default function Home() {
 
       {/* 6. SITE FOOTER */}
       <Footer />
-    </>
+    </div>
   );
 }
